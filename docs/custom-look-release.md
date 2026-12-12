@@ -1,38 +1,38 @@
-> 本页记录上一版 SD 导入／删除整合包。当前 v0.01 为 [FL7 湿版黑白完整包](wet-plate-release.md)，保存／删除页码及模块、菜单散列以新说明为准。
+> This page records the previous SD import/delete integrated package. The current v0.01 is the [FL7 Wet Plate B&W full package](wet-plate-release.md); for the Save/Delete page numbers and the module and menu hashes, the new notes are authoritative.
 
-# Sony A7M3 v0.01 完整整合包：可删除风格与即时 SD 导入
+# Sony A7M3 v0.01 full integrated package: deletable looks and instant SD import
 
-本包保留 FL～FL6、独立参数、五点曲线、拍后颗粒、正负光晕、正负暗角以及 JPEG L/M/S 支持，加入 SD 卡选文件导入、新增独立外观、确认删除和动态名称显示。公开版本仍是 v0.01，不单独发布内部事务版本。
+This package keeps FL through FL6, independent parameters, the five-point curve, post-capture grain, positive and negative halation, positive and negative vignette, and JPEG L/M/S support, and adds importing a selected file from the SD card, adding independent looks, confirmed deletion and dynamic name display. The public version is still v0.01; internal transaction versions are not released separately.
 
-## 首次使用：先确认机身状态
+## First use: confirm the state of the camera body first
 
-- **纯原厂 ILCE-7M3 4.04：** 目前没有经过验证的首次安装流程。Sony 的 [4.04 官方更新程序](https://www.sony.com/electronics/support/software/00257843) 用于安装原厂系统软件；升级成功本身不会新增本项目的「从 SD 卡导入」菜单。
-- **已经装有本项目的创意外观模块：** 打开 MENU → 拍摄设置 1 → 第 14 页，若已有「从 SD 卡导入」，可直接按下面的步骤使用配方。若缺少这个入口，不能仅凭版本号判断能否使用包中的更新工具。
+- **Pure stock ILCE-7M3 4.04:** there is currently no verified first-install procedure. Sony's [official 4.04 updater](https://www.sony.com/electronics/support/software/00257843) is for installing the stock system software; a successful upgrade does not by itself add this project's "Import from SD card" menu.
+- **This project's Creative Look module already installed:** open MENU → Camera Settings 1 → page 14; if "Import from SD card" is already there, you can use recipes directly with the steps below. If this entry is missing, you cannot judge from the version number alone whether the update tools in the package can be used.
 
-首次安装验收需要从未装过本项目的原厂 4.04 机身开始，使用受支持的安装方式；冷启动后检查菜单入口，导入一份样例、保存并断电重启，确认配方仍在，最后试拍和回放一张 JPEG。已改机身的升级记录不能替代这项验收。
+First-install acceptance needs to start from a stock 4.04 body that has never had this project installed, using a supported installation method; after a cold boot, check the menu entry, import a sample, save, and remove power and restart to confirm the recipe is still there, and finally take a test JPEG and play it back. Upgrade records from an already-modified body cannot substitute for this acceptance.
 
-## 机内使用
+## On-camera use
 
-在 Windows 或 Mac 上，可用 [SD 配方工具包](../dist/Sony_A7M3-SD-Recipe-Tool.zip) 校验并复制配方。包内附六套胶片风格和操作说明。
+On Windows or Mac, the [SD recipe tool package](../dist/Sony_A7M3-SD-Recipe-Tool.zip) can be used to validate and copy recipes. The package includes six film looks and operating instructions.
 
-1. 把 `recipes/Portrait-grain-1.a7look` 复制到相机 SD 卡根目录。没有读卡器时，可使用相机「大容量存储」连接电脑复制，安全推出后拔 USB。
-2. MENU → 拍摄设置 1 → 第 14 页，在与「创意外观」同级的「从 SD 卡导入」进入。用左右键选择文件，核对文件名，确认导入，再确认；看到独立的「完成」提示才算成功。
-3. 无需重启，进入「创意外观」，下拉列表末尾会立即新增「人像颗粒 1」。选定后也显示该名称。可以连续切换风格，中间不必每次保存；调节后要保留最终选择和参数，请执行保存→确认，看到完成。
-4. 删除时先选中该外观，到第 4 页选择「删除」，核对名称后确认。取消不会删除。原 FL～FL6 也可以删除，删除后从列表消失并保持该状态；SD 卡文件不会删除。使用配套 `.a7look` 可重新导入为独立风格。删除菜单项不会移除其基础配色算法。
+1. Copy `recipes/Portrait-grain-1.a7look` to the root directory of the camera's SD card. Without a card reader, you can connect the camera to the computer in "Mass Storage" mode to copy it, then eject safely and unplug USB.
+2. MENU → Camera Settings 1 → page 14; enter via "Import from SD card", at the same level as "Creative Look". Select the file with the left/right keys, check the file name, confirm the import, then confirm again; it has succeeded only when you see the separate "Complete" prompt.
+3. Without a restart, enter "Creative Look"; "Portrait Grain 1" (`人像颗粒 1`) is immediately added at the end of the drop-down list. That name is also shown once it is selected. You can switch looks consecutively without saving each time in between; after adjusting, to keep the final selection and parameters, do Save → Confirm and see Complete.
+4. To delete, first select that look, choose "Delete" on page 4, check the name and confirm. Cancel does not delete. The original FL through FL6 can also be deleted; after deletion they disappear from the list and stay that way; the SD card file is not deleted. With the matching `.a7look` they can be re-imported as independent looks. Deleting a menu item does not remove its underlying color algorithm.
 
-文件名可自行修改，扩展名必须为 `.a7look`；内容必须符合 `A7FL-LOOK/1` JSON 格式，不能只改扩展名。每份新增配方包含稳定 ID、显示名称、基础 FL 和完整的 16 项参数，拥有独立保存记录，不覆盖原 FL。旧 `A7FL-PATCH/1` 参数覆盖文件不是新增风格格式，不应在此入口使用。运行时最多容纳 16 个自定义外观；填满上限尚未逐项实机验证。详细格式和开发记录见 `docs/look-recipes.md`。
+The file name can be changed freely, but the extension must be `.a7look`; the content must conform to the `A7FL-LOOK/1` JSON format, and changing only the extension is not enough. Each added recipe contains a stable ID, a display name, a base FL and the full 16 parameters, has its own save record, and does not overwrite the original FL. Old `A7FL-PATCH/1` parameter-override files are not the added-look format and should not be used at this entry. At runtime up to 16 custom looks are supported; filling to the limit has not yet been verified item by item on the camera. For the detailed format and development record see `docs/look-recipes.md`.
 
-示例使用 FL6 配色基础及颗粒 1，其他值明确写在文件中；它创建一个新风格，不修改内置 FL6。导入的是配方，不能据此导入新的图像算法或任意 LUT。
+The example uses the FL6 color base and grain 1, with the other values written explicitly in the file; it creates a new look and does not modify the built-in FL6. What is imported is a recipe; it cannot be used to import a new image algorithm or an arbitrary LUT.
 
-## 包内内容
+## Package contents
 
-- `a7fl.so`：已在开发机安装、完整回读的当前整合模块。
-- `locales/`：从上一公开版六风格菜单资源生成当前菜单的中英文增量补丁。
-- `tools/apply_release_locales.py`：离线生成菜单资源；`source/`：与清单提交一致的完整项目源码、构建和分阶段部署工具。
-- `recipes/`：新增独立风格的测试配方；`docs/`：使用说明、历史验证和模拟色卡。
-- `release-manifest.json`、`SHA256SUMS`：版本、源码提交和文件校验。
+- `a7fl.so`: the current integrated module, installed on the development camera and fully read back.
+- `locales/`: Chinese and English incremental patches that generate the current menu from the previous public six-look edition's menu resources.
+- `tools/apply_release_locales.py`: generates the menu resources offline; `source/`: the complete project source matching the manifest commit, with build and staged-deployment tools.
+- `recipes/`: test recipes for added independent looks; `docs/`: usage notes, historical verification and the simulated color chart.
+- `release-manifest.json`, `SHA256SUMS`: version, source commit and file checksums.
 
-解压后运行 `shasum -a 256 -c SHA256SUMS`。重建菜单资源：
+After unpacking, run `shasum -a 256 -c SHA256SUMS`. To rebuild the menu resources:
 
 ```sh
 python3 tools/apply_release_locales.py \
@@ -40,22 +40,22 @@ python3 tools/apply_release_locales.py \
   --output-dir /absolute/path/to/new-custom-look-locales
 ```
 
-生成器核对前像散列，只写本地新目录，不刷相机。当前中英文菜单 SHA-256 分别为 `abd89f064761b234623e603a461588f7433dbf1a282e669d413866ac26a7d33b` 和 `36bed3b1be93c6fc1ecea704ea487d4baec315543a599e7d01846e87b59feb42`。
+The generator checks the pre-image hashes and writes only to a new local directory; it does not flash the camera. The SHA-256 of the current Chinese and English menus are `abd89f064761b234623e603a461588f7433dbf1a282e669d413866ac26a7d33b` and `36bed3b1be93c6fc1ecea704ea487d4baec315543a599e7d01846e87b59feb42` respectively.
 
-## 安装与验证范围
+## Installation and verification scope
 
-这是一份完整功能包，不是 Sony 官方签名固件或无需前置条件的一键安装器。依赖本项目加载器、匹配的 4.04 原厂资源、菜单和本机备份证据。原厂 4.04 直装、A7C 移植均未验收。不要把 `a7fl.so` 改名放到卡上冒充官方升级文件。
+This is a full feature package, not Sony officially signed firmware or a one-click installer with no prerequisites. It depends on this project's loader, matching 4.04 stock resources, the menu, and this machine's backup evidence. Neither direct installation on stock 4.04 nor an A7C port has been accepted. Do not rename `a7fl.so` and put it on the card to pass it off as an official upgrade file.
 
-当前开发机通过 SD 导入、独立风格和名称修复的逐步升级完成安装。最后一步的源工具是 `source/deploy_live_list.py`，严格绑定前一模块 a6545d13 和本地证据；不能对旧公开版本直接重放。跨版本安装应先读取当前模块、语言和设置，按匹配前像构建迁移包，备份、预检、写入、完整回读，再冷启动验收。配方库 A7CU 与原六套 A7FL 独立，安装过程保留配置。包内不含个人设置、照片、原厂完整固件、分区备份或虚拟机镜像。
+The current development camera was installed through the step-by-step upgrades for SD import, independent looks and the name fix. The source tool for the last step is `source/deploy_live_list.py`, strictly bound to the previous module a6545d13 and local evidence; it cannot be replayed directly against old public versions. A cross-version installation should first read the current module, languages and settings, build a migration package against the matching pre-image, back up, preflight, write and fully read back, and then do cold-boot acceptance. The recipe library A7CU is independent of the original six A7FL looks, and the installation preserves the configuration. The package does not contain personal settings, photos, complete stock firmware, partition backups or virtual machine images.
 
-2026-11-16 开发机验收：SD 选文件、确认导入、新增独立项、删除取消与确认、重启保留、下拉和选定后的名称均正常。当前模块散列 `30474345352eaed6b1feb8f33e389278febaeb6c3fc493dc2355ab560ca591a4`，完整回读一致，运行无错误，原六套双槽字节未变。用户测试结束后主动切换或未保存选中状态；不声称当前保存的选中项仍是自定义风格。
+Development camera acceptance on 2026-11-16: selecting a file from SD, confirming the import, the added independent item, delete cancel and confirm, retention across reboot, and the names in the drop-down and after selection were all normal. The current module hash is `30474345352eaed6b1feb8f33e389278febaeb6c3fc493dc2355ab560ca591a4`; the full readback matches, it runs without errors, and the bytes of the original six looks' dual slots are unchanged. After testing ended, the user switched looks of their own accord or left the selection unsaved; no claim is made that the currently saved selection is still a custom look.
 
-L/M/S 成片效果沿用上一版同一内核的实拍验证，本轮新增验收针对菜单、导入、删除和名称保存。拍后效果限已验证的全画幅 3:2 JPEG L/M/S，RAW、实时颗粒/光晕/暗角、APS-C、16:9 尚未验证。锐度、锐度范围、清晰度仅确认可调和保存；不承诺品牌色彩精确匹配。拍后处理完成前请等待，组合强效果可能明显延长保存时间。
+L/M/S final-image results carry over from the previous edition's real-shot verification with the same kernel; this round's new acceptance covers the menu, import, deletion and name saving. Post-capture effects are limited to the verified full-frame 3:2 JPEG L/M/S; RAW, live grain/halation/vignette, APS-C and 16:9 have not been verified. Sharpness, Sharpness Range and Clarity are only confirmed to be adjustable and saved; no exact match to any brand's colors is promised. Please wait until post-capture processing finishes; strong combined effects can lengthen the save time noticeably.
 
-## 本次完整包更新
+## This full package update
 
-支持原 FL～FL6 删除、SD 导入后立即更新已打开过的列表、无需先保存的连续风格切换。开发机已验证即时显示与连续切换；只读确认原 FL2／FL3／FL4 删除状态及重新导入的三份独立配方已保存，模块无错误，原六套参数双槽字节未变。测试结束时最终选择仍是未保存状态，不能把这次回读当作最终选择已保存的证据。
+Supports deleting the original FL through FL6, immediately updating an already-opened list after an SD import, and consecutive look switching without saving first. Instant display and consecutive switching have been verified on the development camera; a read-only check confirmed that the deleted state of the original FL2/FL3/FL4 and the three re-imported independent recipes were saved, the module has no errors, and the dual-slot bytes of the original six looks' parameters are unchanged. At the end of testing the final selection was still unsaved; this readback cannot be taken as evidence that the final selection was saved.
 
-`recipes/defaults/` 提供六套基础配色的零调节配方（锐度范围为 3），不是开发机个人参数快照。复制需要的 `.a7look` 到卡根目录即可导入；名称可重复，配方 ID 不可重复。修改已导入文件后不会自动同步机内配方。
+`recipes/defaults/` provides zero-adjustment recipes for the six base color looks (Sharpness Range is 3); they are not a snapshot of the development camera's personal parameters. Copy the `.a7look` files you need to the card root to import them; names may repeat, recipe IDs may not. Modifying an already-imported file does not automatically sync the recipe in the camera.
 
-删除原 FL 时，独立库会从 schema 1 升为同长度的 schema 2，记录删除位图。当前版兼容读取两种格式；旧模块不能解释 schema 2。回退必须连同匹配的配置备份处理，不能只换回旧模块。公开包不含个人参数或机身备份。已有匹配的中英文菜单资源不需重复生成。
+When an original FL is deleted, the independent library is upgraded from schema 1 to a same-length schema 2 that records the deletion bitmap. The current version reads both formats compatibly; old modules cannot interpret schema 2. Rolling back must be handled together with the matching configuration backup; it is not enough to swap back the old module. The public package does not contain personal parameters or camera body backups. Existing matching Chinese and English menu resources do not need to be regenerated.

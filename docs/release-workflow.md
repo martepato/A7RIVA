@@ -1,75 +1,75 @@
-# 当前 v0.01：FL7 湿版黑白完整整合包
+# Current v0.01: FL7 Wet Plate B&W full integrated package
 
-下载和安装范围以 [当前完整包说明](wet-plate-release.md) 为准；构建、同内核 L/M/S 实拍验证和更新步骤见 [湿版流程](wet-plate-jpeg.md)。本次保持 v0.01，同名 ZIP 覆盖旧包，更新 main 和标签，不单独发布 r。下方内容保留为历史版本记录，不能套用其旧散列、旧页码或旧前像执行本次更新。
+For download and installation scope, the [current full package notes](wet-plate-release.md) are authoritative; for the build, the same-kernel L/M/S real-shot verification and the update steps see the [wet plate workflow](wet-plate-jpeg.md). This time v0.01 is kept: the same-named ZIP overwrites the old package, main and the tag are updated, and no separate r is released. The content below is kept as a record of historical versions; its old hashes, old page numbers or old pre-images must not be applied to carry out this update.
 
-公开打包使用 `tools/package_wet_release.py --acceptance <本地用户验收记录> --out <输出目录>/Sony_A7M3-v0.01.zip`。工具校验实际安装回读、配置保留、同内核 JPEG 证据、用户菜单／开关／冷启动确认，要求源码已提交且工作区干净。最终重启状态回读仍暂缓，清单和正文明确记录，不伪造机器验收。上传后重新下载核对 ZIP 散列，并核对 main、v0.01 与清单提交一致。
-
----
-
-# v0.01 六风格整合版 · JPEG L／M／S
-
-[v0.01](https://github.com/robinshie/Sony_A7M3/releases/tag/v0.01) 的同名完整 ZIP 包含自动尺寸模块、菜单增量补丁、源码和说明。当前已验收的升级从上一版六风格和 schema 6 配置出发，只更新模块；[安装条件](six-look-release.md)和[真机验收](jpeg-size-adaptation.md)见对应章节。下方三风格版流程保留为历史记录。
+Public packaging uses `tools/package_wet_release.py --acceptance <local user acceptance record> --out <output directory>/Sony_A7M3-v0.01.zip`. The tool verifies the actual installation readback, configuration preservation, same-kernel JPEG evidence, and the user's menu/switch/cold-boot confirmation, and requires that the source is committed and the working tree is clean. The final post-reboot status readback is still deferred; the manifest and the body text record this explicitly, and no machine acceptance is fabricated. After uploading, download again and check the ZIP hash, and check that main, v0.01 and the manifest commit agree.
 
 ---
 
-# v0.01 / r16 正负暗角：发布、验证与更新
+# v0.01 six-look integrated edition · JPEG L/M/S
 
-版本号继续使用 v0.01，同名 ZIP 覆盖旧 r15 光晕附件。新增「暗角（拍后）」−9…+9：负值压暗四角、正值提亮、0 关闭，中心保持。FL、FL2、FL3 独立保存，保留颗粒、光晕、五点曲线和保存确认／取消／完成流程。清单以 `module_revision=r16`、`feature_revision=r16-vignette` 区分旧包。
+The same-named full ZIP of [v0.01](https://github.com/robinshie/Sony_A7M3/releases/tag/v0.01) contains the auto-size module, incremental menu patches, source and documentation. The currently accepted upgrade starts from the previous six-look edition and schema 6 configuration and updates only the module; see the corresponding sections for the [installation requirements](six-look-release.md) and the [on-camera acceptance](jpeg-size-adaptation.md). The three-look edition workflow below is kept as a historical record.
 
-已验证 **全画幅、3:2、JPEG 大尺寸 L（6000×4000）**。同一内核在固定曝光下完成 −9／0／+9 三档拍摄，每张 JPEG 与其自身编码前样本对照通过。持久版用户确认菜单、正负暗角效果和 +9 重启保留正常；回查模块、内核及保存值一致，处理成功 2 张、失败 0 张。r16 同时修复前一代确认色表保留时启动失败、创意外观入口消失的问题。
+---
 
-颗粒、光晕、暗角均为拍后处理，不作用于实时取景或 RAW。组合效果尚未实拍计时；每张保存完成后再拍下一张。既有光晕 −9／+9 约增加 23／25 秒，旧颗粒版强度 9 约 9 秒。其它尺寸、连拍及全部档位的实拍效果尚未覆盖。锐度、锐度范围、清晰度仍仅保存参数；五点曲线视觉效果尚待独立比较。
+# v0.01 / r16 positive and negative vignette: release, verification and update
 
-## 下载与校验
+The version number stays v0.01, and the same-named ZIP overwrites the old r15 halation asset. Adds "Vignette (Capture)" −9...+9: negative values darken the corners, positive values brighten them, 0 is off, and the center is preserved. FL, FL2 and FL3 are saved independently, and grain, halation, the five-point curve and the save Confirm/Cancel/Complete flow are kept. The manifest distinguishes it from old packages with `module_revision=r16` and `feature_revision=r16-vignette`.
 
-1. 下载 [v0.01 Release](https://github.com/robinshie/Sony_A7M3/releases/tag/v0.01) 的 **Sony_A7M3-v0.01.zip**。
-2. 执行 `shasum -a 256 Sony_A7M3-v0.01.zip`，与 Release 正文核对。
-3. 解压后进入 Sony_A7M3-v0.01，执行 `shasum -a 256 -c SHA256SUMS`，全部应为 OK。
-4. 清单应为 `module_revision=r16`、`feature_revision=r16-vignette`。模块为 120,468 字节，SHA-256 `9fcaf13e5bcc5914d5721d797f16c3b059dc6f9b0cb99c94eda7632176306fe8`。
+Verified for **full frame, 3:2, JPEG large size L (6000×4000)**. The same kernel completed three shots at −9/0/+9 under fixed exposure, and each JPEG passed comparison against its own pre-encode samples. For the persistent version the user confirmed that the menu, the positive and negative vignette effect and retention of +9 across a reboot are normal; on re-check the module, the kernel and the saved values agree, with 2 shots processed successfully and 0 failed. r16 also fixes the previous generation's problem where startup failed and the Creative Look entry disappeared when the confirmed color table was retained.
 
-ZIP 包含已验收回读的 a7fl.so（内嵌拍后颗粒／光晕／暗角内核）、中文说明、版本清单、验证与流程文档及校验文件；源码由同一 v0.01 标签提供。附件不含原厂语言文件、照片、设置备份或本机绑定包。旧 Package Library GUI 仅认识 r5/r6/r7，不能验证 r16。
+Grain, halation and vignette are all post-capture processing and do not apply to live view or RAW. The combined effect has not yet been timed in real shots; wait for each shot to finish saving before taking the next. The existing halation −9/+9 adds about 23/25 seconds, and strength 9 of the old grain version about 9 seconds. Real-shot results for other sizes, continuous shooting and all levels are not yet covered. Sharpness, Sharpness Range and Clarity still only save their parameters; the visual effect of the five-point curve still awaits a separate comparison.
 
-## 实验机更新路线
+## Download and verification
 
-升级要求 **r15 光晕升级版**精确前像：模块 SHA-256 `a44876fb9136b4fe31c9d82ad143bf87d9b10c3d05fc8b0ba77f0348a6c3324d` 和对应语言资源、既有加载器。需由本地原厂资源生成「暗角（拍后）」的中英文新增条目，再按简中、英文、模块顺序安装。**仅覆盖 ZIP 中的模块不足以完成升级。** 原厂 4.04、r14、仅颗粒 r15 及更早项目版本不能直接使用此更新；Sony 官方更新器不能加载此 ZIP。每台设备须取得自己的原始数据和匹配基线，公开附件不是通用初装器。
+1. Download **Sony_A7M3-v0.01.zip** from the [v0.01 Release](https://github.com/robinshie/Sony_A7M3/releases/tag/v0.01).
+2. Run `shasum -a 256 Sony_A7M3-v0.01.zip` and check it against the Release body.
+3. After unpacking, enter Sony_A7M3-v0.01 and run `shasum -a 256 -c SHA256SUMS`; everything should be OK.
+4. The manifest should show `module_revision=r16` and `feature_revision=r16-vignette`. The module is 120,468 bytes, SHA-256 `9fcaf13e5bcc5914d5721d797f16c3b059dc6f9b0cb99c94eda7632176306fe8`.
 
-所需环境：Python 3、PyUSB、Sony-PMCA 源码及依赖、libusb；Mac 使用 UTM 的 A7 III USB Lab 和 Micro-USB 数据线。构建另需 ARM GNU 工具链、QEMU、Clang，以及本地合法取得的 Sony 4.04 原厂资源。环境安装及 USB 分配见 [真机操作手册](updater.md)，资源生成、内核和菜单构建选项见 [暗角记录](vignette.md)。
+The ZIP contains the accepted, read-back a7fl.so (with the post-capture grain/halation/vignette kernel embedded), the Chinese notes, the version manifest, the verification and workflow documents, and the checksum files; the source is provided by the same v0.01 tag. The asset does not contain stock language files, photos, settings backups or packages bound to this machine. The old Package Library GUI only knows r5/r6/r7 and cannot verify r16.
 
-部署脚本绑定本开发环境的 r15 光晕回读目录和测试证据，并非下载 ZIP 后即可运行的通用工具。在已配置的开发环境中准备本机旧前像、新暗角资源、内核自检、桥接和三档 JPEG 证据后：
+## Update route for the experimental camera
+
+The upgrade requires the exact pre-image of the **r15 halation upgrade edition**: module SHA-256 `a44876fb9136b4fe31c9d82ad143bf87d9b10c3d05fc8b0ba77f0348a6c3324d` with the corresponding language resources and the existing loader. The new Chinese and English entries for "Vignette (Capture)" have to be generated from local stock resources, and then installed in the order Simplified Chinese, English, module. **Overwriting only the module from the ZIP is not enough to complete the upgrade.** Stock 4.04, r14, the grain-only r15 and earlier project versions cannot use this update directly; Sony's official updater cannot load this ZIP. Every device must obtain its own original data and a matching baseline; the public asset is not a universal initial installer.
+
+Required environment: Python 3, PyUSB, the Sony-PMCA source and its dependencies, libusb; on Mac, UTM's A7 III USB Lab and a Micro-USB data cable. Building additionally needs the ARM GNU toolchain, QEMU, Clang, and legally obtained local Sony 4.04 stock resources. For environment setup and USB assignment see the [on-camera operation manual](updater.md); for resource generation and the kernel and menu build options see the [vignette record](vignette.md).
+
+The deployment script is bound to this development environment's r15 halation readback directory and test evidence; it is not a universal tool that runs right after downloading the ZIP. In a configured development environment, after preparing this machine's old pre-image, the new vignette resources, the kernel self-test, the bridge and the three-level JPEG evidence:
 
 ```sh
-# 完整构建选项见 vignette.md；候选必须已完成验证。
+# See vignette.md for the full build options; the candidate must already be verified.
 python3 deploy_fl_vignette.py --build-dir .lab/native-module-vignette-capture
-# 将路径替换为上一步实际生成的新包；每个包只能执行一次。
+# Replace the path with the new package actually generated by the previous step; each package can be executed only once.
 python3 deploy_fl_vignette.py --package /absolute/path/update-r16-vignette-PACKAGE \
   --host-identity-check --write-device
 ```
 
-若 UTM 不在默认安装位置，设置 A7M3_UTMCTL 指向 utmctl；Python 使用完整依赖环境。机型、版本、前像或事务不匹配时停止核查，不删除校验。本机已经完成 r16，不能重复执行此次事务；下一候选以当前 r16 模块及语言资源重新绑定。schema 5 兼容读取旧配置，新增暗角默认 0，确认保存后写为新格式；旧版不能读取 schema 5，回退需匹配升级前设置备份。
+If UTM is not in the default install location, set A7M3_UTMCTL to point to utmctl; Python uses the environment with the full dependencies. When the model, version, pre-image or transaction does not match, stop and investigate; do not remove the checks. This machine has already completed r16 and this transaction cannot be executed again; the next candidate is re-bound against the current r16 module and language resources. Schema 5 reads old configurations compatibly, the new vignette defaults to 0, and the new format is written after a confirmed save; old versions cannot read schema 5, and rolling back needs the matching pre-upgrade settings backup.
 
 ```mermaid
 flowchart TD
-    A[r15 光晕精确前像与本机备份] --> B[生成暗角语言资源和已验证的组合模块]
-    B --> C[绑定同内核三档 JPEG 与启动恢复证据]
-    C --> D[生成新升级包并离线验证]
-    D --> E[Micro-USB 大容量存储并分配给 UTM]
-    E --> F{机型、版本、前像、事务一致？}
-    F -->|是| G[依次备份并更新简中、英文、模块]
-    F -->|否| X[停止并检查]
-    G --> H[完整回读、恢复只读、核对配置未改]
-    H --> I[冷启动、暗角正负实拍、保存及重启检查]
-    I --> J[只读回查模块与内核并记录验收]
+    A[r15 halation exact pre-image and this machine's backup] --> B[Generate vignette language resources and the verified combined module]
+    B --> C[Bind same-kernel three-level JPEG and boot-recovery evidence]
+    C --> D[Generate the new upgrade package and verify offline]
+    D --> E[Micro-USB mass storage, assigned to UTM]
+    E --> F{Model, version, pre-image, transaction match?}
+    F -->|Yes| G[Back up and update Simplified Chinese, English, module in order]
+    F -->|No| X[Stop and check]
+    G --> H[Full readback, restore read-only, check configuration unchanged]
+    H --> I[Cold boot, positive/negative vignette real shots, save and reboot check]
+    I --> J[Read-only re-check of module and kernel, record acceptance]
 ```
 
-## 使用与真机验收
+## Use and on-camera acceptance
 
-进入 MENU → 拍摄设置 1 → 第 14 页 → 创意外观，选 FL3。第三页依次为亮部、白位、**颗粒（拍后）、光晕（拍后）、暗角（拍后）**、保存。单独验证暗角时，可先将颗粒和光晕设 0，暗角分别设 −9／0／+9，保存→确认；以 M 档固定曝光、白平衡、构图拍摄，四角保留可见细节。每张保存完成再拍下一张，回放比较四角，重启后检查最后保存值。三个 FL 各自保存三项参数；本轮持久版实拍验收使用 FL3。
+Go to MENU → Camera Settings 1 → page 14 → Creative Look and select FL3. Page 3 has, in order, Light Tones, White Point, **Grain (Capture), Halation (Capture), Vignette (Capture)**, Save. To verify vignette on its own, first set grain and halation to 0, set vignette to −9/0/+9 in turn, and Save → Confirm; shoot in M mode with fixed exposure, white balance and composition, keeping visible detail in the corners. Wait for each shot to finish saving before taking the next, compare the corners in playback, and check the last saved value after a reboot. Each of the three FLs saves the three parameters separately; this round's real-shot acceptance of the persistent version used FL3.
 
-本机已确认 +9 重启保留，用户试用后主动保存为 −9；只读核对 schema 5、generation 55、FL3 颗粒 0、光晕 0、暗角 −9，与运行值一致。上一槽 generation 54 保留 +9。内核 diagnostic=0，处理成功 2 张、失败 0 张。完整测试、启动恢复事件及验收记录见 [暗角证据](vignette.md)。
+On this machine, retention of +9 across a reboot was confirmed, and after trying it out the user chose to save −9; the read-only check shows schema 5, generation 55, FL3 grain 0, halation 0, vignette −9, matching the running values. The previous slot, generation 54, retains +9. Kernel diagnostic=0, 2 shots processed successfully, 0 failed. For the full tests, boot-recovery events and acceptance record see the [vignette evidence](vignette.md).
 
-## 重新生成公开附件
+## Regenerating the public asset
 
-提交源码后，用已验收回读及私有验收记录打包；工具检查固定模块及内核身份、证据散列、实机验收和干净的 Git 工作区，只选取模块与公开文档：
+After committing the source, package using the accepted readback and the private acceptance record; the tool checks the fixed module and kernel identity, the evidence hashes, the on-camera acceptance and a clean Git working tree, and selects only the module and public documents:
 
 ```sh
 python3 tools/package_release.py \
@@ -78,17 +78,17 @@ python3 tools/package_release.py \
   --out .lab/release-v001-vignette/Sony_A7M3-v0.01.zip
 ```
 
-不要上传包含机主设置、备份或事务的本机升级目录。公开 ZIP 从已验收模块生成，上传后下载核对散列，并确认清单的源码提交、main 和 v0.01 标签一致。公开版仍保留实验预发布标记。
+Do not upload this machine's upgrade directory, which contains the owner's settings, backups or transactions. The public ZIP is generated from the accepted module; after uploading, download it and check the hash, and confirm that the manifest's source commit, main and the v0.01 tag agree. The public version still keeps the experimental pre-release marking.
 
-## 独立 QEMU 界面模型
+## Standalone QEMU UI model
 
-已有 ELF 可用 `python3 ui/run-ui.py --guest ui/build/fl-demo/a7m3-ui.elf` 打开；构建依赖见 [QEMU 菜单实验](ui.md)。独立 UI 模型不等同于 r16 驻留模块，也不验证 ISP 或真实像素处理。原生菜单、保存与启动恢复测试由 research/native_module.py 执行，暗角直出另以实拍验证。
+An existing ELF can be opened with `python3 ui/run-ui.py --guest ui/build/fl-demo/a7m3-ui.elf`; for build dependencies see the [QEMU menu experiment](ui.md). The standalone UI model is not equivalent to the r16 resident module, and does not verify the ISP or real pixel processing. The native menu, save and boot-recovery tests are run by research/native_module.py; vignette straight-out-of-camera output is verified separately with real shots.
 
-## 用 Sony 工具更新原厂系统
+## Updating the stock system with the Sony tool
 
-1. **确认机身和版本。** 查看机身型号标签，然后在「MENU → 设置 → 版本 → 机身」看当前版本。适用的 A7M3 原厂 4.03 或更早版本可按下列步骤更新；已是 4.04 就不需要重复更新。不要把别的机型的更新包拿来试。
-2. **下载并启动工具，先别接相机。** 在 Sony 对应页面确认操作系统受支持。Mac 先打开相机驱动 DMG，运行 `SonyCameraDriver.pkg`；按官方说明处理系统扩展或重启提示。再打开 `Update_ILCE7M3V404.dmg`，运行 `SystemSoftwareUpdater`。Windows 则直接运行 `Update_ILCE7M3V404.exe`。遇到驱动许可提示，以 [Sony Mac 安装说明](https://www.sony.com/electronics/support/software/00257843)为准。
-3. **准备相机。** 装入充满的 NP-FZ100，取出存储卡，拆下竖拍手柄（如有）。在相机「MENU → 设置 → USB 连接」选「大容量存储」。电脑保持供电，避免在更新期间进入睡眠。
-4. **按提示接 USB。** 相机开机，使用数据线直接连电脑。看到机身的 USB 模式提示后，在更新器点「下一步」，检查当前版本与更新后的版本；只在机身和目标版本都核对无误时继续。如果还没开始写入而工具没有识别设备，先核对 USB 模式、数据线和电脑端 USB 口，再按 Sony 对应页面排查。
-5. **等待完成。** 开始更新后，相机会自动重启并显示进度。不要拔 USB、取电池或关机。等相机再次启动、LCD 恢复、更新器可以点「完成」，点完再拔 USB。若更新未完成或报错，按 [Sony Mac](https://www.sony.com/electronics/support/software/00257843)或 [Sony Windows](https://www.sony.com/electronics/support/software/00257839)页面的故障处理说明操作。
-6. **回查版本。** 在机身「MENU → 设置 → 版本 → 机身」确认是 4.04。这个结果表示原厂系统更新完成，不表示安装了项目 r16。
+1. **Confirm the camera body and version.** Check the model label on the body, then look at the current version under "MENU → Setup → Version → Body". An applicable A7M3 on stock 4.03 or earlier can be updated with the steps below; if it is already 4.04 there is no need to update again. Do not try update packages for other models.
+2. **Download and start the tool, without connecting the camera yet.** Confirm on Sony's corresponding page that your operating system is supported. On Mac, first open the camera driver DMG and run `SonyCameraDriver.pkg`; handle any system-extension or restart prompts according to the official instructions. Then open `Update_ILCE7M3V404.dmg` and run `SystemSoftwareUpdater`. On Windows, simply run `Update_ILCE7M3V404.exe`. If you get a driver permission prompt, follow the [Sony Mac installation instructions](https://www.sony.com/electronics/support/software/00257843).
+3. **Prepare the camera.** Insert a fully charged NP-FZ100, remove the memory card, and detach the vertical grip (if any). On the camera, select "Mass Storage" under "MENU → Setup → USB Connection". Keep the computer on mains power and prevent it from going to sleep during the update.
+4. **Connect USB when prompted.** Turn the camera on and connect it directly to the computer with a data cable. Once the USB mode prompt appears on the camera, click "Next" in the updater and check the current version and the version after the update; continue only when both the body and the target version check out. If writing has not started and the tool has not recognized the device, first check the USB mode, the data cable and the USB port on the computer, then troubleshoot according to Sony's corresponding page.
+5. **Wait for completion.** Once the update starts, the camera restarts automatically and shows progress. Do not unplug USB, remove the battery or power off. Wait until the camera has started again, the LCD is back and the updater lets you click "Finish"; unplug USB only after clicking it. If the update does not complete or reports an error, follow the troubleshooting instructions on the [Sony Mac](https://www.sony.com/electronics/support/software/00257843) or [Sony Windows](https://www.sony.com/electronics/support/software/00257839) page.
+6. **Re-check the version.** Under "MENU → Setup → Version → Body" on the camera, confirm that it is 4.04. This result means the stock system update is complete; it does not mean the project's r16 is installed.

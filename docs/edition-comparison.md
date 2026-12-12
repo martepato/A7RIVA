@@ -1,46 +1,46 @@
-> 当前 v0.01 在下列六风格基础上新增 **FL7 湿版黑白**及各风格独立拍后黑白开关。详见 [完整包说明](wet-plate-release.md)。下方六风格色卡仍展示原有彩色配方，未包含 FL7；拍后黑白已实拍验证 JPEG L/M/S。
+> The current v0.01 adds **FL7 Wet Plate B&W** and an independent post-capture B&W switch for each look on top of the six looks below. See the [full package notes](wet-plate-release.md) for details. The six-look color chart below still shows the original color recipes and does not include FL7; post-capture B&W has been verified with real shots for JPEG L/M/S.
 
-# A7 III 4.04：原厂与六风格整合版对照
+# A7 III 4.04: stock versus the six-look integrated edition
 
-当前公开入口是 [v0.01 六风格整合版](https://github.com/robinshie/Sony_A7M3/releases/tag/v0.01)。六风格整合版在 r16 上加入 FL4、FL5、FL6，保留原有三套配色和菜单，拍后效果已扩展到 JPEG L／M／S。内部构建号用于定位差异；已完成用户真机验收，使用同一个 v0.01 入口，用户只需看这一版的功能清单和适用基线。
+The current public entry point is the [v0.01 six-look integrated edition](https://github.com/robinshie/Sony_A7M3/releases/tag/v0.01). The six-look integrated edition adds FL4, FL5 and FL6 on top of r16, keeps the original three color looks and the menu, and extends the post-capture effects to JPEG L/M/S. Internal build numbers are used to locate differences; user on-camera acceptance is complete, the same v0.01 entry point is used, and users only need to look at this edition's feature list and applicable baseline.
 
-| 功能 | Sony 原厂 4.04 | 上一三风格版（r16） | 六风格整合版 |
+| Feature | Sony stock 4.04 | Previous three-look edition (r16) | Six-look integrated edition |
 | --- | --- | --- | --- |
-| 原厂「创意风格」 | 原厂菜单和选项 | 保留，并加入「复古衣橱」 | 沿用 r16 |
-| 单独的「创意外观」 | 无此项目菜单 | 关、FL、FL2、FL3 | 原有选项 + FL4、FL5、FL6 |
-| 调整、确认、取消与重启恢复 | 各功能使用原厂菜单 | 三套 FL 独立保存 | 六套独立保存，可读入旧三套参数 |
-| 对比度、高光、阴影、褪色、饱和度 | 原厂功能另行设置 | 在创意外观取景和拍照路径使用 | 沿用，新增三套 LUT |
-| 五点曲线 | 无项目五点曲线 | 黑位、暗部、中间调、亮部、白位 | 六套都可独立调整；新风格拍照正常；曲线效果待独立比较 |
-| 颗粒、正负光晕、正负暗角 | 无项目三项拍后控制 | 全画幅 3:2 JPEG L 已验收；不改变 RAW 或实时取景 | 全画幅 3:2 JPEG L／M／S 实拍和成片对照通过；拍后应用 |
-| 锐度、锐度范围、清晰度 | 原厂功能另行设置 | 此菜单中可调并保存 | 沿用；未验证其改变图像 |
-| 更新范围 | Sony 官方完整更新包 | 已配置 r15 光晕版的项目升级 | 从上一版六风格及 schema 6 只替换模块；尚无原厂直装包 |
+| Stock "Creative Style" | Stock menu and options | Kept, with "Retro Wardrobe" added | Same as r16 |
+| Separate "Creative Look" | No such project menu | Off, FL, FL2, FL3 | Original options + FL4, FL5, FL6 |
+| Adjust, confirm, cancel and restore on reboot | Each feature uses the stock menu | Three FL looks saved independently | Six looks saved independently; can read in the old three looks' parameters |
+| Contrast, Highlights, Shadows, Fade, Saturation | Set separately via stock features | Used in the Creative Look live view and capture paths | Carried over, with three new LUTs |
+| Five-point curve | No project five-point curve | Black Point, Dark Tones, Midtones, Light Tones, White Point | All six can be adjusted independently; the new looks shoot normally; the curve effect awaits a separate comparison |
+| Grain, positive/negative halation, positive/negative vignette | No project post-capture controls for these three | Full-frame 3:2 JPEG L accepted; does not change RAW or live view | Full-frame 3:2 JPEG L/M/S real shots and final-image comparison pass; applied post-capture |
+| Sharpness, Sharpness Range, Clarity | Set separately via stock features | Adjustable and saved in this menu | Carried over; not verified to change the image |
+| Update scope | Sony official full update package | Project upgrade for a configured r15 halation edition | Replaces only the module, from the previous six-look edition and schema 6; no direct-install package for stock yet |
 
-## 新配色
+## New color looks
 
-![Sony A7 III 原厂与六套创意外观模拟色卡](images/classic-look-comparison.png)
+![Simulated color chart of Sony A7 III stock and the six Creative Looks](images/classic-look-comparison.png)
 
-使用同一合成色卡、各风格默认调节值和整合版真实预览 LUT，在假定的 YCbCr 显示模型中生成。此图为模拟对比，非真机 JPEG；不包含镜头、传感器、实机 ISP 或拍后颗粒、光晕、暗角。
+Generated in an assumed YCbCr display model using the same synthetic color chart, each look's default adjustment values and the integrated edition's real preview LUTs. This image is a simulated comparison, not on-camera JPEGs; it does not include the lens, the sensor, the real ISP, or post-capture grain, halation and vignette.
 
-| 风格 | 特点 | 适合 |
+| Look | Character | Suited to |
 | --- | --- | --- |
-| FL4 经典负片 | 暗部偏冷，上半部偏暖，中间调颜色更浓 | 街拍、服饰和日光下的复古场景 |
-| FL5 经典纪实 | 整体降饱和，蓝绿阴影更明显，亮部较克制 | 纪实、街景、阴天 |
-| FL6 自然人像 | 对比柔和，皮肤和亮部微暖，压住高光 | 人像、柔光和浅色衣物 |
+| FL4 Classic Negative | Cooler shadows, warmer upper range, richer midtone color | Street, fashion and retro scenes in daylight |
+| FL5 Classic Documentary | Lower saturation overall, more pronounced blue-green shadows, restrained highlights | Documentary, street scenes, overcast days |
+| FL6 Natural Portrait | Soft contrast, slightly warm skin and highlights, highlights held back | Portraits, soft light and light-colored clothing |
 
-三套都是项目配色，分别参考 [Fujifilm Classic Neg.](https://www.fujifilm-x.com/global/products/film-simulation/classic-neg/)、[Classic Chrome](https://www.fujifilm-x.com/global/products/film-simulation/classic-chrome/) 与 [Hasselblad Natural Colour Solution](https://www.hasselblad.com/learn/hasselblad-natural-colour-solution/) 的观感。出厂配色、原有 FL1–FL3 和新风格可以用同一张模拟色卡比较。生成方法见下文，实际效果以固定曝光和白平衡的机内 JPEG 为准。
+All three are project color looks, modeled respectively on the feel of [Fujifilm Classic Neg.](https://www.fujifilm-x.com/global/products/film-simulation/classic-neg/), [Classic Chrome](https://www.fujifilm-x.com/global/products/film-simulation/classic-chrome/) and the [Hasselblad Natural Colour Solution](https://www.hasselblad.com/learn/hasselblad-natural-colour-solution/). The factory colors, the original FL1–FL3 and the new looks can be compared on the same simulated color chart. The generation method is described below; for the actual result, in-camera JPEGs with fixed exposure and white balance are authoritative.
 
-## 构建与验收
+## Build and acceptance
 
-当前 L／M／S 版本的写入和冷启动验收见[尺寸适配记录](jpeg-size-adaptation.md)。
+For the write and cold-boot acceptance of the current L/M/S version see the [size adaptation record](jpeg-size-adaptation.md).
 
-2026-11-15：上一版六风格候选已写入开发机，模块（124,980 字节）及中英文资源均完整回读一致。原有两个配置槽和两个工作记录逐字节保留。用户已确认六个入口、新三风格拍照回放、参数独立保存及重启保留正常；回读确认驻留无错误。
+2026-11-15: the previous six-look candidate was written to the development camera, and the module (124,980 bytes) and the Chinese and English resources all read back fully identical. The original two configuration slots and two working records were preserved byte-for-byte. The user confirmed that the six entries, shooting and playback with the three new looks, independent saving of parameters and retention across reboot are normal; the readback confirmed it is resident without errors.
 
-此次模块 SHA-256：`5fb33e6955b81e02144463e6fb7e09aaa042b3e4df536fd9523854a91d2fa6d5`。升级使用 `deploy_six_looks.py`，逐文件校验 r16 前像、保留旧文件和独立日志，验证当前设置能够迁移后才写入。已执行的包不可重放。这里只沿用一个公开版本名 v0.01，安装事务编号用于追踪证据。
+Module SHA-256 for this round: `5fb33e6955b81e02144463e6fb7e09aaa042b3e4df536fd9523854a91d2fa6d5`. The upgrade uses `deploy_six_looks.py`, which verifies the r16 pre-image file by file, keeps the old files and a separate journal, and writes only after verifying that the current settings can be migrated. An executed package cannot be replayed. Only the one public version name v0.01 is used here; installation transaction numbers are used to trace evidence.
 
-使用现有 r16 构建输入，追加 `--six-looks`。先运行 `research/native_fl_classic_strings.py` 生成新增名称，再用 `research/native_resource_fixture.py --classic-looks --before .lab/native-fl-vignette-strings --after .lab/native-fl-classic-strings --usr "$SONY_USR"` 验证语言资源。完整 r16 前置输入和依赖见[暗角记录](vignette.md)。输出 `.lab/native-module-six-looks/` 与 r16 独立。
+Use the existing r16 build inputs and append `--six-looks`. First run `research/native_fl_classic_strings.py` to generate the added names, then verify the language resources with `research/native_resource_fixture.py --classic-looks --before .lab/native-fl-vignette-strings --after .lab/native-fl-classic-strings --usr "$SONY_USR"`. For the full r16 prerequisite inputs and dependencies see the [vignette record](vignette.md). The output `.lab/native-module-six-looks/` is separate from r16.
 
-离线验收检查 Off 的三张原始色表逐字节恢复，六套参数独立，以及旧 128 字节设置迁移。新格式同样使用 128 字节；首次确认保存后旧版不支持新格式。回退需要保留升级前的设置及工作记录。QEMU 测试使用原厂菜单组件和模拟拍摄通路。
+Offline acceptance checks that the three original color tables are restored byte-for-byte for Off, that the six parameter sets are independent, and the migration of the old 128-byte settings. The new format also uses 128 bytes; after the first confirmed save, old versions do not support the new format. Rolling back requires keeping the pre-upgrade settings and working records. The QEMU tests use the stock menu components and a simulated capture path.
 
-构建报告保留 `ready_for_staging=false`，专用六风格安装路径另行核对该候选的完整测试证据和已验收 r16 前像，不改写为真机已验收。真机验收时至少要核对 FL1–FL3 旧设置依然存在；同一场景拍「关、FL4、FL5、FL6」四张固定曝光和固定白平衡的全画幅 3:2 JPEG L；检查新风格确实改变取景和 JPEG；三套新风格各保存不同值，再断电重启核对。通过后才用一个包含当前功能的包覆盖 v0.01。原厂 4.04 直接初装是另一个交付目标，当前公开包需要[匹配的已有加载器和项目安装基线](release-workflow.md)。
+The build report keeps `ready_for_staging=false`; the dedicated six-look installation path separately checks this candidate's full test evidence and the accepted r16 pre-image, and it is not rewritten as accepted on the real camera. On-camera acceptance must at least check that the old FL1–FL3 settings still exist; shoot four full-frame 3:2 JPEG L frames of the same scene with "Off, FL4, FL5, FL6" at fixed exposure and fixed white balance; check that the new looks really change live view and the JPEG; save different values for each of the three new looks, then remove power, restart and check. Only after passing is v0.01 overwritten with a single package containing the current features. Direct initial installation on stock 4.04 is a separate deliverable; the current public package needs a [matching existing loader and project installation baseline](release-workflow.md).
 
-色卡对比：安装 Pillow 后运行 `python3 research/classic_look_preview.py --build .lab/native-module-six-looks --output .lab/classic-look-comparison.png`。用相同合成输入和构建中的真实预览 LUT，以假定的 YCbCr 显示模型比较配色；不包含镜头、传感器、实机 ISP 或拍后纹理。
+Color chart comparison: after installing Pillow, run `python3 research/classic_look_preview.py --build .lab/native-module-six-looks --output .lab/classic-look-comparison.png`. It compares the color looks in an assumed YCbCr display model using the same synthetic input and the real preview LUTs from the build; it does not include the lens, the sensor, the real ISP or post-capture texture.

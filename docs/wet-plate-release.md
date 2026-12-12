@@ -1,38 +1,38 @@
-# Sony A7M3 v0.01 完整整合包 · FL7 湿版黑白
+# Sony A7M3 v0.01 full integrated package · FL7 Wet Plate B&W
 
-本包整合 FL～FL7、独立参数、五点曲线、JPEG L/M/S 拍后颗粒／正负光晕／正负暗角、SD 导入、删除、动态名称和即时列表。新增独立「FL7 湿版黑白」，以及原有风格各自的「湿版黑白（拍后）」开关。继续使用 v0.01 和同名完整 ZIP，不单独发布 r 版本。
+This package integrates FL through FL7, independent parameters, the five-point curve, JPEG L/M/S post-capture grain / positive and negative halation / positive and negative vignette, SD import, deletion, dynamic names and the instant list. It adds the standalone "FL7 Wet Plate B&W" and a "Wet plate B&W (after capture)" switch for each existing look. It continues to use v0.01 and the same-named full ZIP; no separate r version is released.
 
-## 机内使用
+## On-camera use
 
-MENU → 拍摄设置 1 → 第 14 页 →「创意外观」。
+MENU → Camera Settings 1 → page 14 → "Creative Look".
 
-- **直接拍黑白：** 选择 FL7 湿版黑白，到第 4 页「保存 → 确认」，看到完成后拍 JPEG。FL7 的黑白固定开启。
-- **给已有风格加黑白：** 选一个原有或导入的风格，第 3 页末尾「湿版黑白（拍后）」设为开，保存→确认。关闭再保存即可恢复该风格的彩色直出。各风格独立保存，首次升级默认关。
-- **取景：** 可以保持彩色，黑白在拍摄后、JPEG 编码前处理。此开关不修改 RAW。
-- **删除：** 选中风格，第 5 页「删除」，确认或取消。原 FL～FL6、自定义风格和 FL7 都可删除；FL7 删除后不会每次开机重新出现。
-- **SD 导入：** 配方放在卡根目录，从与创意外观同级的「从 SD 卡导入」选择 `.a7look`，核对文件名并确认。导入完成后立即出现在列表，可连续切换，最终选中状态及参数仍需保存。
+- **Shoot B&W directly:** select FL7 Wet Plate B&W, go to page 4 "Save → Confirm", and shoot JPEG after you see Complete. B&W is always on for FL7.
+- **Add B&W to an existing look:** select an original or imported look, set "Wet plate B&W (after capture)" at the end of page 3 to On, and Save → Confirm. Turning it off and saving again restores that look's color output. Each look is saved independently, and the default is Off on the first upgrade.
+- **Live view:** it can stay in color; B&W is applied after capture, before JPEG encoding. This switch does not modify RAW.
+- **Delete:** select the look, page 5 "Delete", then Confirm or Cancel. The original FL through FL6, custom looks and FL7 can all be deleted; once deleted, FL7 does not reappear at every power-on.
+- **SD import:** put the recipe in the card root, choose the `.a7look` from "Import from SD card" at the same level as Creative Look, check the file name and confirm. After the import completes it appears in the list immediately and you can switch consecutively; the final selection and parameters still need to be saved.
 
-当前已实测全画幅 3:2 JPEG L（6000×4000）、M（3936×2624）、S（3008×2000）。每张等待存取灯熄灭再拍下一张；多种拍后效果叠加会延长保存时间。RAW、实时黑白、APS-C、16:9、视频和连拍不在本轮验证范围。
+Tested so far in real use: full-frame 3:2 JPEG L (6000×4000), M (3936×2624), S (3008×2000). Wait for the access lamp to go out after each shot before taking the next; stacking several post-capture effects lengthens the save time. RAW, live B&W, APS-C, 16:9, video and continuous shooting are outside this round's verification scope.
 
-## 保留和兼容性
+## Preservation and compatibility
 
-升级保留现有六套配色、各项参数、独立导入库及原有删除状态；不复活已经删掉的风格。FL7 在首次启动追加为独立风格，占一个自定义名额，上限仍为 16。空间满时安装迁移会拒绝，须先备份并腾出风格名额，不擅自删除用户配方。
+The upgrade keeps the existing six color looks, all parameters, the independent import library and the existing deletion state; it does not revive looks that have already been deleted. FL7 is appended as an independent look on first startup and takes one custom slot; the limit is still 16. When the space is full the installation migration refuses, and you must first back up and free a look slot; user recipes are not deleted without permission.
 
-原六套 A7FL 配置仍是 schema 6。A7CU 独立库会升级为同长度的 schema 3，记录黑白开关和一次性 FL7 追加状态；兼容读取旧 schema 1/2。旧模块不能直接读取 schema 3，回退须使用匹配的安装前配置备份。
+The original six-look A7FL configuration is still schema 6. The A7CU independent library is upgraded to a same-length schema 3 that records the B&W switches and the one-time FL7 append state; old schema 1/2 are read compatibly. Old modules cannot read schema 3 directly, and rolling back must use the matching pre-installation configuration backup.
 
-`.a7look` 仍使用 `A7FL-LOOK/1`，包含 ID、名称、基础 FL 和原有 16 项参数；文件名随意，内容必须合法。当前文件格式尚未增加黑白开关字段，导入后在机内开启并保存。配方不携带任意算法或 LUT。`recipes/defaults/` 是六套零调节基础配方（锐度范围 3），不是机主个人参数。
+`.a7look` still uses `A7FL-LOOK/1`, containing the ID, name, base FL and the original 16 parameters; the file name is arbitrary, but the content must be valid. The current file format has not yet added a B&W switch field; turn it on in the camera after importing and save. Recipes do not carry arbitrary algorithms or LUTs. `recipes/defaults/` contains the six zero-adjustment base recipes (Sharpness Range 3), not the owner's personal parameters.
 
-## 包内内容和校验
+## Package contents and verification
 
-- `a7fl.so`：已写入并完整回读的整合模块，内嵌本次实拍通过的黑白处理内核。
-- `locales/`：从六风格版语言资源生成当前资源的累计中英文增量补丁；`locales/from-previous/`：从上一个 SD 导入／删除版资源升级的增量补丁。
-- `tools/apply_release_locales.py`：离线资源生成器；`source/`：清单所指提交的完整源码与开发、分阶段部署工具。
-- `recipes/`、`docs/`：公开配方、使用和构建说明、六风格模拟色卡。色卡不代表 FL7 实拍。
-- `release-manifest.json`、`SHA256SUMS`：源码提交、版本、验证范围和文件散列。
+- `a7fl.so`: the integrated module, written and fully read back, with the B&W processing kernel that passed this round's real shots embedded.
+- `locales/`: cumulative Chinese and English incremental patches that generate the current resources from the six-look edition's language resources; `locales/from-previous/`: incremental patches for upgrading from the previous SD import/delete edition's resources.
+- `tools/apply_release_locales.py`: the offline resource generator; `source/`: the complete source at the commit the manifest points to, with development and staged-deployment tools.
+- `recipes/`, `docs/`: public recipes, usage and build notes, and the six-look simulated color chart. The color chart does not represent FL7 real shots.
+- `release-manifest.json`, `SHA256SUMS`: source commit, version, verification scope and file hashes.
 
-解压后在 `Sony_A7M3-v0.01` 目录执行 `shasum -a 256 -c SHA256SUMS`。Windows 可用配方 GUI 的完整包校验功能；当前附件内旧 GUI 只处理原 16 项配方参数，不编辑新增黑白开关。
+After unpacking, run `shasum -a 256 -c SHA256SUMS` in the `Sony_A7M3-v0.01` directory. On Windows you can use the recipe GUI's full-package verification feature; the old GUI in the current assets only handles the original 16 recipe parameters and does not edit the new B&W switch.
 
-从**上一个 SD 导入／删除版**的精确语言资源生成新文件：
+To generate the new files from the exact language resources of the **previous SD import/delete edition**:
 
 ```sh
 python3 tools/apply_release_locales.py \
@@ -41,22 +41,22 @@ python3 tools/apply_release_locales.py \
   --output-dir /absolute/path/to/wet-locales
 ```
 
-更早六风格资源使用默认的 `locales` 补丁目录。工具验证输入散列后只生成本地文件，不连接或刷写相机。
+The earlier six-look resources use the default `locales` patch directory. After verifying the input hashes the tool only generates local files; it does not connect to or flash the camera.
 
-## 安装范围
+## Installation scope
 
-这是完整功能包，不是 Sony 官方签名 DAT、原厂 4.04 一键首次安装器或 A7C 固件。不能只复制 `a7fl.so` 到 SD 卡升级。需要已经配置的项目加载器、匹配语言及逐机备份；本次验收的旧模块 SHA-256 为 `30474345352eaed6b1feb8f33e389278febaeb6c3fc493dc2355ab560ca591a4`。
+This is a full feature package, not a Sony officially signed DAT, a one-click first installer for stock 4.04, or A7C firmware. You cannot upgrade by just copying `a7fl.so` to the SD card. It needs the project loader already configured, matching languages and a per-camera backup; the old module SHA-256 for this acceptance is `30474345352eaed6b1feb8f33e389278febaeb6c3fc493dc2355ab560ca591a4`.
 
-现有开发环境使用 `source/deploy_wet_plate.py`：依据本机前像和测试证据绑定，先备份，按简中、英文、模块顺序写入，再完整回读和冷启动验收。仅替换模块不足以加入新菜单文字。脚本不是下载后直接用于任意相机的通用安装器；旧版本须先检查前像，不能删除保护条件硬刷。原厂首次安装源码仍属实验开发，未完成原厂机实测；本包不包含实验首装载荷或认证材料。
+The existing development environment uses `source/deploy_wet_plate.py`: bound to this machine's pre-image and test evidence, it backs up first, writes in the order Simplified Chinese, English, module, then does a full readback and cold-boot acceptance. Replacing only the module is not enough to add the new menu text. The script is not a universal installer that can be used on any camera right after download; for older versions the pre-image must be checked first, and the protective conditions must not be removed to force a flash. The stock first-install source is still experimental development and has not been tested on a stock camera; this package does not contain the experimental first-install payload or authentication material.
 
-安装工具和 USB/UTM 环境见 `docs/updater.md`；本次构建流程见 `docs/wet-plate-jpeg.md`。完整 ZIP 不包含机主照片、配置、分区备份、虚拟机、原厂整包或私有安装事务。
+For the installation tools and the USB/UTM environment see `docs/updater.md`; for this build workflow see `docs/wet-plate-jpeg.md`. The full ZIP does not contain the owner's photos, configuration, partition backups, virtual machines, the complete stock package or private installation transactions.
 
-## 本次证据
+## Evidence for this release
 
-2026-11-18：同一内核的 L/M/S 实拍源样本与 JPEG 核对通过，处理成功 3 次、失败 0 次，三张 JPEG 均为黑白。完整包的模块和中英文资源已写入并逐文件回读；安装前后原六份配置逐字节一致。
+2026-11-18: the L/M/S real-shot source samples from the same kernel passed the check against the JPEGs, with 3 processed successfully and 0 failed, and all three JPEGs are black-and-white. The full package's module and Chinese and English resources were written and read back file by file; the original six configuration files are byte-for-byte identical before and after installation.
 
-用户随后确认「FL7 黑白正常，原有风格开关正常，重启保留」。最后一次重启后机器状态查询遇到 USB 管道错误，用户选择稍后回读，因此**没有宣称完成最终运行计数／状态回读**；这不等同于已完成的安装回读和用户实拍验收。发布清单分别标明这三类证据。
+The user then confirmed: "FL7 B&W is normal, the switch on existing looks is normal, retained across reboot." The machine status query after the last reboot hit a USB pipe error and the user chose to read back later, so **no claim is made that the final runtime count/status readback was completed**; this is not the same thing as the installation readback and the user's real-shot acceptance, which are complete. The release manifest marks these three kinds of evidence separately.
 
-模块 SHA-256：`ece2cf2c868ddb66cc3c18265abcdc398909e4796cc3c7836e63c47eac99ae31`。简中资源：`1753d4bb32a1def8ba58b58804bf51224249f2191bdf30619fe31889c9b39be0`；英文：`9ac34660932e91e8af98cc0e690180b26a522aed085e42fbf076e81d6a82bb4b`。
+Module SHA-256: `ece2cf2c868ddb66cc3c18265abcdc398909e4796cc3c7836e63c47eac99ae31`. Simplified Chinese resource: `1753d4bb32a1def8ba58b58804bf51224249f2191bdf30619fe31889c9b39be0`; English: `9ac34660932e91e8af98cc0e690180b26a522aed085e42fbf076e81d6a82bb4b`.
 
-锐度范围、清晰度等项目不能仅凭参数可保存就声称画面已验证；本项目亦不承诺与品牌胶片精确匹配。湿版黑白是数字风格模拟，不等同化学湿版摄影。
+For items such as Sharpness Range and Clarity, the image cannot be claimed as verified merely because the parameter can be saved; nor does this project promise an exact match to any brand's film. Wet Plate B&W is a digital look simulation and is not equivalent to chemical wet plate photography.

@@ -16,7 +16,7 @@ def main():
     p.add_argument("--qmp", type=Path)
     p.add_argument("--headless", action="store_true")
     p.add_argument("--display", default="cocoa,zoom-to-fit=on")
-    p.add_argument("--name", default="Sony A7 III - 界面验证 (简体中文 / English)")
+    p.add_argument("--name", default="Sony A7 III - UI verification (Simplified Chinese / English)")
     a = p.parse_args()
     qemu = shutil.which(str(a.qemu.expanduser()))
     if not qemu:

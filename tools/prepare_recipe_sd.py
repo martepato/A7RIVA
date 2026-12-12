@@ -75,7 +75,7 @@ def main():
     except (OSError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
-    print("Safely eject the card, then use ‘从 SD 卡导入’ on the camera.")
+    print("Safely eject the card, then use 'Import from SD card' on the camera.")
     return 0
 
 

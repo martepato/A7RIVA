@@ -14,14 +14,14 @@ def perform(camera):
     raw = camera.getBackupPresetData(True)
     backup = BackupFile(io.BytesIO(raw))
     require(backup.revision == 4 and backup.size == len(raw),
-            'LUT 检查需要完整、校验通过的 BK4 快照。')
+            'The LUT check requires a complete, verified BK4 snapshot.')
     records = []
     values = []
     for key in IDS:
         prop = backup.getProperty(key)
-        require(len(prop.data) == 1280, f'LUT 属性 {key:#x} 长度不符。')
+        require(len(prop.data) == 1280, f'LUT property {key:#x} has the wrong length.')
         direct = bytes(camera.readBackup(key))
-        require(direct == prop.data, f'LUT 属性 {key:#x} 的直接读取与完整快照不一致。')
+        require(direct == prop.data, f'The direct read of LUT property {key:#x} does not match the complete snapshot.')
         values.append(direct)
         records.append({'id': hex(key), 'bytes': len(direct), 'attributes': prop.attr,
                         'sha256': sha(direct), 'direct_read_matches_snapshot': True})
@@ -37,6 +37,6 @@ def perform(camera):
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-        require((directory/name).read_bytes() == data, '本地 LUT 快照写后检查失败。')
+        require((directory/name).read_bytes() == data, 'The post-write check of the local LUT snapshot failed.')
     print(f'LIVE_LUT_SNAPSHOT_VERIFIED {directory} properties=4 bytes=1280 each', flush=True)
     print('READ_ONLY_NATIVE_LUT_DATA; NO_PIXEL_OR_FLASH_VALIDATION', flush=True)

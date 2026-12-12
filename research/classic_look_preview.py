@@ -7,8 +7,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-LABELS = ('原厂 4.04 · 创意外观关', 'FL · 实验版', 'FL2', 'FL3 · 徕卡胶片',
-          'FL4 · 经典负片', 'FL5 · 经典纪实', 'FL6 · 自然人像')
+LABELS = ('Stock 4.04 · Creative Look Off', 'FL · Experimental', 'FL2', 'FL3 · Leica Film',
+          'FL4 · Classic Negative', 'FL5 · Classic Documentary', 'FL6 · Natural Portrait')
 SAMPLES = (
     (19, 19, 19), (46, 46, 46), (84, 84, 84), (128, 128, 128),
     (171, 171, 171), (208, 208, 208), (228, 228, 228), (246, 246, 246),
@@ -101,14 +101,14 @@ def sample(rgb, table, codec):
                  (y+1.5748*cr, y-.187324*cb-.468124*cr, y+1.8556*cb))
 
 
-def render(output, tables, codec, font, caption='相同色卡、默认调节值｜预览色表模拟，非真机 JPEG'):
+def render(output, tables, codec, font, caption='Same color chart, default adjustment values | preview LUT simulation, not an on-camera JPEG'):
     from PIL import Image, ImageDraw, ImageFont
     large, title, small = (ImageFont.truetype(str(font), n) for n in (29, 20, 16))
     image = Image.new('RGB', (1152, 470), '#171a1f')
     draw = ImageDraw.Draw(image)
-    draw.text((24, 15), 'Sony A7 III｜原厂与六套创意外观', font=large, fill='#ffffff')
+    draw.text((24, 15), 'Sony A7 III | Stock and six Creative Looks', font=large, fill='#ffffff')
     draw.text((24, 58), caption, font=small, fill='#c1c8d1')
-    for n, (label, table) in enumerate(zip((*LABELS, '输入色卡'), (*tables, None))):
+    for n, (label, table) in enumerate(zip((*LABELS, 'Input color chart'), (*tables, None))):
         x, y = 24+280*(n % 4), 100+181*(n//4)
         draw.text((x, y), label, font=title, fill='#f4f5f7')
         draw.rounded_rectangle((x, y+31, x+263, y+160), radius=8, fill='#242830')

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sony A7 III 4.04 菜单实验：备份、构建、QEMU 验证、烧录和恢复。"""
+"""Sony A7 III 4.04 menu experiment: backup, build, QEMU verification, flashing and restore."""
 import argparse
 import fcntl
 import os
@@ -20,7 +20,7 @@ def device(action):
     if action not in ("serial-check", "status"):
         pmca = path(os.environ.get("A7M3_PMCA_DIR", LAB / "Sony-PMCA-RE"))
         require((pmca / "pmca" / "usb" / "sony.py").is_file(),
-                "请用 A7M3_PMCA_DIR 指向本地 Sony-PMCA-RE 源码目录。")
+                "Point A7M3_PMCA_DIR at the local Sony-PMCA-RE source directory.")
         sys.path.insert(0, str(pmca))
         from camera.service import settings_ok
         if action in ("creative-read", "creative-flash", "creative-restore", "creative-verify", "creative-inspect",
@@ -48,7 +48,7 @@ def device(action):
                 payload("runtime")
         elif action == "backup":
             require(not BACKUP.exists() and not BACKUP.with_suffix(".partial").exists(),
-                    "已有完整或部分备份；请归档，工具不会覆盖。")
+                    "A complete or partial backup already exists; archive it, the tool will not overwrite it.")
             payload("backup")
         elif action in ("write", "restore"):
             settings_ok(SETTINGS.read_bytes())
@@ -64,64 +64,64 @@ def device(action):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     actions = cli.add_subparsers(dest="action", required=True)
-    image = actions.add_parser("build", help="从本地备份和原始简体中文资源构建镜像")
+    image = actions.add_parser("build", help="Build the image from the local backup and the original Simplified Chinese resources")
     image.add_argument("--resource", type=path, required=True)
     image.add_argument("--title", default=DEFAULT_TITLE)
-    qemu = actions.add_parser("qemu-test", help="编译 ARM 载荷并在 QEMU 中验证")
+    qemu = actions.add_parser("qemu-test", help="Compile the ARM payloads and verify them in QEMU")
     qemu.add_argument("--kernel", type=path, required=True)
-    qemu.add_argument("--busybox", type=path, required=True, help="ARMv7 静态 BusyBox 或 Alpine ARMv7 rootfs 的 bin/busybox")
-    qemu.add_argument("--sony-root", type=path, required=True, help="本地解包的 Sony nflasha7_unpacked")
-    qemu.add_argument("--read-only", action="store_true", help="只测备份和读回；不需要真机原始备份")
+    qemu.add_argument("--busybox", type=path, required=True, help="Static ARMv7 BusyBox, or bin/busybox from an Alpine ARMv7 rootfs")
+    qemu.add_argument("--sony-root", type=path, required=True, help="Locally unpacked Sony nflasha7_unpacked")
+    qemu.add_argument("--read-only", action="store_true", help="Test backup and readback only; does not need the original backup from the real camera")
     for name, help_text in (
-        ("check", "校验本地镜像和原始分区备份"),
-        ("serial-check", "检查 UTM 专用串口，不访问相机"),
-        ("status", "检查 UTM 是否看到一台目标相机"),
-        ("backup", "从真机读取 BK4 设置和完整 /usr 分区"),
-        ("settings-snapshot", "只读获取新的 BK4 设置快照，不覆盖初始备份"),
-        ("lut-snapshot", "只读核对四份原厂 LUT 属性与完整 BK4 快照，不写入色彩表"),
-        ("lut-probe-apply", "写入已通过原厂函数测试的 27 字节 LUT 诊断变化；不是 FL"),
-        ("lut-probe-status", "只读检查 LUT 诊断状态"),
-        ("lut-probe-restore", "恢复准备包保存的原厂 LUT 并回读"),
-        ("fl-apply", "加载实验 FL 近似色彩表并回读；由 Mac 开关，尚无机内菜单"),
-        ("fl-status", "只读检查机内实验 FL 色彩表"),
-        ("fl-restore", "恢复实验 FL 之前的原厂色彩表并回读"),
-        ("settings-runtime-snapshot", "只读获取 BK4 和维护进程库布局，供原厂设置调用研究"),
-        ("menu-ram-install", "临时添加原厂菜单入口，仅修改运行内存，引用已有风格槽 3"),
-        ("menu-ram-inspect", "读取临时菜单入口及调用计数"),
-        ("menu-ram-restore", "恢复内存中的原厂菜单入口及分派函数"),
-        ("creative-read", "只读检查创意风格补丁涉及的扇区"),
-        ("creative-inspect", "只读比较运行内存代码、菜单表和磁盘资源"),
-        ("creative-fix", "将已写入的第一版改为打开菜单时初始化，并恢复英文资源"),
-        ("creative-read-fix", "只读检查第二版补丁扇区"),
-        ("creative-verify-fix", "重启后回读第二版补丁和三个文件"),
-        ("creative-restore-fix", "恢复到第二版写入前的第一版文件"),
-        ("creative-icons", "修复复古衣橱在 Fn、列表与选择页中的 RW 图标"),
-        ("creative-read-icons", "只读检查 RW 图标补丁扇区"),
-        ("creative-verify-icons", "重启后回读 RW 图标资源、代码及原配方"),
-        ("creative-restore-icons", "恢复 RW 图标修复前的 v3"),
-        ("creative-icons-list", "补齐复古衣橱的竖向列表及第 3 槽图标"),
-        ("creative-read-icons-list", "只读检查竖向列表图标补丁扇区"),
-        ("creative-verify-icons-list", "验证竖向列表图标、原有菜单与配方"),
-        ("creative-restore-icons-list", "恢复竖向列表补丁前的第一版 RW 图标"),
-        ("creative-icons-display", "修正 RW 竖向列表及底部参数栏的实际显示路径"),
-        ("creative-read-icons-display", "只读回读显示路径修复的扇区"),
-        ("creative-verify-icons-display", "验证显示路径代码、资源与原有配方"),
-        ("creative-restore-icons-display", "恢复到第二版图标包"),
-        ("creative-icons-belt", "修正复古衣橱的左侧图标编号与橙色选中图标"),
-        ("creative-read-icons-belt", "只读回读左侧图标修复扇区"),
-        ("creative-verify-icons-belt", "验证左侧编号、显示代码和配方"),
-        ("creative-restore-icons-belt", "恢复到第三版显示包，保留底部 RW"),
-        ("creative-identity", "在第二版基础上修复 Fn 名称及重新进入创意风格时的定位"),
-        ("creative-read-identity", "只读检查第三版补丁扇区"),
-        ("creative-verify-identity", "重启后验证第三版文件、运行代码与配方"),
-        ("creative-restore-identity", "恢复第三版写入前的第二版，保留新增入口与配方"),
-        ("creative-flash", "烧录通过原厂组件测试的创意风格入口、配方和名称补丁"),
-        ("creative-verify", "重启后回读创意风格扇区及三个完整文件"),
-        ("creative-restore", "恢复创意风格补丁前的十个扇区，保留此前标题修改"),
-        ("flash", "仅烧录菜单标题补丁并回读；不包含创意风格"),
-        ("verify", "重启后读取扇区和菜单，校验改版"),
-        ("restore", "写回原始扇区并回读"),
-        ("verify-original", "重启后读取扇区和菜单，校验原版"),
+        ("check", "Check the local image and the original partition backup"),
+        ("serial-check", "Check the dedicated UTM serial port without accessing the camera"),
+        ("status", "Check whether UTM sees exactly one target camera"),
+        ("backup", "Read the BK4 settings and the complete /usr partition from the real camera"),
+        ("settings-snapshot", "Read-only: take a new BK4 settings snapshot without overwriting the initial backup"),
+        ("lut-snapshot", "Read-only: check the four stock LUT properties against the complete BK4 snapshot; does not write color tables"),
+        ("lut-probe-apply", "Write the 27-byte LUT diagnostic change that passed the stock-function test; not FL"),
+        ("lut-probe-status", "Read-only: check the LUT diagnostic state"),
+        ("lut-probe-restore", "Restore the stock LUT saved in the prepared bundle and read it back"),
+        ("fl-apply", "Load the experimental FL approximation color table and read it back; switched from the Mac, no in-camera menu yet"),
+        ("fl-status", "Read-only: check the experimental FL color table in the camera"),
+        ("fl-restore", "Restore the stock color table from before experimental FL and read it back"),
+        ("settings-runtime-snapshot", "Read-only: capture BK4 and the maintenance process library layout, for research into stock settings calls"),
+        ("menu-ram-install", "Temporarily add a stock menu entry; modifies running memory only and references existing style slot 3"),
+        ("menu-ram-inspect", "Read the temporary menu entry and its call counters"),
+        ("menu-ram-restore", "Restore the stock menu entry and dispatch function in memory"),
+        ("creative-read", "Read-only: check the sectors touched by the Creative Style patch"),
+        ("creative-inspect", "Read-only: compare running in-memory code, the menu table and on-disk resources"),
+        ("creative-fix", "Change the already written first version to initialise when the menu opens, and restore the English resources"),
+        ("creative-read-fix", "Read-only: check the second-version patch sectors"),
+        ("creative-verify-fix", "After reboot, read back the second-version patch and the three files"),
+        ("creative-restore-fix", "Restore the first-version files from before the second version was written"),
+        ("creative-icons", "Fix the Retro Wardrobe RW icons in Fn, the list and the selection page"),
+        ("creative-read-icons", "Read-only: check the RW icon patch sectors"),
+        ("creative-verify-icons", "After reboot, read back the RW icon resources, the code and the original recipe"),
+        ("creative-restore-icons", "Restore v3 from before the RW icon fix"),
+        ("creative-icons-list", "Add the missing Retro Wardrobe vertical-list and slot 3 icons"),
+        ("creative-read-icons-list", "Read-only: check the vertical-list icon patch sectors"),
+        ("creative-verify-icons-list", "Verify the vertical-list icons, the existing menu and the recipe"),
+        ("creative-restore-icons-list", "Restore the first-version RW icons from before the vertical-list patch"),
+        ("creative-icons-display", "Correct the actual display path of the RW vertical list and the bottom parameter bar"),
+        ("creative-read-icons-display", "Read-only: read back the sectors of the display-path fix"),
+        ("creative-verify-icons-display", "Verify the display-path code, the resources and the original recipe"),
+        ("creative-restore-icons-display", "Restore the second-version icon package"),
+        ("creative-icons-belt", "Correct the Retro Wardrobe left-side icon number and the orange selected icon"),
+        ("creative-read-icons-belt", "Read-only: read back the left-side icon fix sectors"),
+        ("creative-verify-icons-belt", "Verify the left-side number, the display code and the recipe"),
+        ("creative-restore-icons-belt", "Restore the third-version display package, keeping the bottom RW"),
+        ("creative-identity", "On top of the second version, fix the Fn name and the cursor position when re-entering Creative Style"),
+        ("creative-read-identity", "Read-only: check the third-version patch sectors"),
+        ("creative-verify-identity", "After reboot, verify the third-version files, the running code and the recipe"),
+        ("creative-restore-identity", "Restore the second version from before the third version was written, keeping the added entry and the recipe"),
+        ("creative-flash", "Flash the Creative Style entry, recipe and name patch that passed the stock-component test"),
+        ("creative-verify", "After reboot, read back the Creative Style sectors and the three complete files"),
+        ("creative-restore", "Restore the ten sectors from before the Creative Style patch, keeping the earlier title change"),
+        ("flash", "Flash only the menu title patch and read it back; does not include Creative Style"),
+        ("verify", "After reboot, read the sector and the menu and check the modified version"),
+        ("restore", "Write the original sector back and read it back"),
+        ("verify-original", "After reboot, read the sector and the menu and check the original version"),
     ):
         action = actions.add_parser(name, help=help_text)
         if name in ("flash", "restore", "creative-flash", "creative-restore", "creative-fix", "creative-restore-fix",
@@ -143,17 +143,17 @@ def main():
                 test(args.kernel, args.busybox, args.sony_root, args.read_only)
             elif args.action == "check":
                 verify_build()
-                print("本地镜像和备份校验通过。")
+                print("Local image and backup checks passed.")
             else:
                 if args.action in ("flash", "restore"):
-                    print(f"真机写入操作：{args.action}；请保持电量和 USB 连接。", flush=True)
-                    print("范围：菜单标题资源扇区；不包含创意风格或成像处理修改。", flush=True)
+                    print(f"Write operation on the real camera: {args.action}; keep the battery charged and USB connected.", flush=True)
+                    print("Scope: the menu title resource sector; does not include Creative Style or image-processing changes.", flush=True)
                 device("write" if args.action == "flash" else args.action)
                 if args.action in ("flash", "restore"):
-                    print("写入已回读。请关机、断开 USB、重新开机后运行对应的校验命令。")
+                    print("The write has been read back. Power off, disconnect USB, power on again, then run the matching verification command.")
         return 0
     except (OSError, ValueError, ImportError, KeyError, subprocess.SubprocessError) as exc:
-        print(f"未通过：{exc}", file=sys.stderr)
+        print(f"Failed: {exc}", file=sys.stderr)
         return 1
 
 

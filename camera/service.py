@@ -28,11 +28,11 @@ class ClaimedBackend(UsbBackend):
 class Response(bytearray):
     def __init__(self,maximum=1024*1024):
         super().__init__()
-        require(0<maximum<=32*1024*1024, "维护响应上限异常。")
+        require(0<maximum<=32*1024*1024, "Abnormal maintenance response limit.")
         self.maximum=maximum
 
     def write(self, data):
-        require(len(self) + len(data) <= self.maximum, "维护接口返回的数据过大。")
+        require(len(self) + len(data) <= self.maximum, "The maintenance interface returned too much data.")
         self.extend(data)
 
 
@@ -51,7 +51,7 @@ class Factory:
 
     def checked(self, code, data=b""):
         status, contents = self.call(code, data)
-        require(status == (0, 0), f"维护命令 {code:#06x} 失败：{status!r}")
+        require(status == (0, 0), f"Maintenance command {code:#06x} failed: {status!r}")
         return contents
 
     def read(self, path, maximum=1024*1024):
@@ -59,7 +59,7 @@ class Factory:
 
     def contents(self, path, maximum=1024*1024):
         status, result = self.read(path,maximum)
-        require(status == (0, 0), f"无法读回 {path}：{status!r}")
+        require(status == (0, 0), f"Cannot read back {path}: {status!r}")
         return result
 
     def select(self, name):
@@ -69,7 +69,7 @@ class Factory:
         self.checked(0x4002, b"\0\0")
         names = ("libJit.so", report)
         for name in names:
-            require(self.read(self.prefix + name)[0] == self.missing, f"临时路径 {name} 已被占用。")
+            require(self.read(self.prefix + name)[0] == self.missing, f"Temporary path {name} is already in use.")
         try:
             self.select("libJit.so")
             self.checked(0x0010, b"\0\xff\0" + data)
@@ -81,18 +81,18 @@ class Factory:
                     self.select(name)
                     self.checked(0x0012, b"\0\xff")
                     status, _ = self.read(self.prefix + name)
-                require(status == self.missing, f"无法确认临时文件 {name} 已清理。")
+                require(status == self.missing, f"Cannot confirm that temporary file {name} was cleaned up.")
 
 
 def settings_ok(data):
-    require(4096 < len(data) < 16 * 1024 * 1024, "设置备份长度异常。")
+    require(4096 < len(data) < 16 * 1024 * 1024, "Abnormal settings backup length.")
     backup = BackupFile(io.BytesIO(data))
-    require(backup.revision == 4 and backup.size == len(data), "设置备份不是完整的 BK4。")
+    require(backup.revision == 4 and backup.size == len(data), "The settings backup is not a complete BK4.")
 
 
 def perform(camera, action):
     factory = Factory(camera)
-    require(factory.contents("/version.txt") == BUILD_ID, "机身内部版本与已验证的 4.04 不符。")
+    require(factory.contents("/version.txt") == BUILD_ID, "The internal version of the camera body does not match the verified 4.04.")
     print("LIVE_FIRMWARE_BUILD_MATCH", flush=True)
     if action in ("fl-apply", "fl-status", "fl-restore"):
         from camera.native_fl import perform as apply_fl
@@ -134,10 +134,10 @@ def perform(camera, action):
         print(f"LIVE_SETTINGS_SNAPSHOT {destination} bytes={len(data)} sha256={sha(data)}", flush=True)
         if action == "settings-runtime-snapshot":
             raw = factory.run(payload("runtime"), "a7rt.bin")
-            require(len(raw) == 67044, "进程布局报告长度异常。")
+            require(len(raw) == 67044, "Abnormal process layout report length.")
             magic, maps_n, cmdline_n = struct.unpack_from("<Iii", raw)
             require(magic == 0x41375254 and 0 < maps_n < 65536 and 0 < cmdline_n < 512,
-                    f"进程布局读取失败或被截断：{maps_n}, {cmdline_n}")
+                    f"The process layout read failed or was truncated: {maps_n}, {cmdline_n}")
             for suffix, contents in ((".maps", raw[12:12+maps_n]),
                                      (".cmdline", raw[65548:65548+cmdline_n])):
                 with destination.with_suffix(suffix).open("xb") as stream:
@@ -172,33 +172,33 @@ def perform(camera, action):
     if action in ("write", "restore"):
         settings_ok(SETTINGS.read_bytes())
         raw = factory.run(payload(action), "a7wr.bin")
-        require(len(raw) == 552, "写入报告长度异常；先执行只读验证。")
+        require(len(raw) == 552, "Abnormal write report length; run the read-only verification first.")
         report = struct.unpack_from("<10i", raw)
         print(f"LIVE_SECTOR_REPORT action={action} {report}", flush=True)
         key = "modified" if action == "write" else "original"
         require(report[:7] == (0x41375752, TOTAL, 1, 1, 512, 0, 1) and
-                sha(raw[40:]) == patch[f"{key}_sector_sha256"], "写入未通过，请查看报告再做只读验证。")
+                sha(raw[40:]) == patch[f"{key}_sector_sha256"], "The write failed; check the report, then run the read-only verification.")
         print(f"LIVE_SECTOR_{action.upper()}_VERIFIED sha256={sha(raw[40:])}", flush=True)
         return
 
     key = "modified" if action == "verify" else "original"
     raw = factory.run(payload("readback"), "a7rdo.bin")
-    require(len(raw) == 6696, "读回报告长度异常。")
+    require(len(raw) == 6696, "Abnormal readback report length.")
     magic, _, _, size_rc, head_n, target_n, _, size = struct.unpack_from("<I6i4xQ", raw)
     require((magic, head_n, target_n) == (0x41523731, 2048, 512) and
-            (size, size_rc) in ((TOTAL, 0), (0, -25)), "读回的分区布局异常。")
+            (size, size_rc) in ((TOTAL, 0), (0, -25)), "The partition layout read back is abnormal.")
     sector = sha(raw[2088:2600])
     menu = sha(factory.contents(MENU_PATH))
     require(sha(raw[40:2088]) == patch["header_sha256"] and sector == patch[f"{key}_sector_sha256"] and
             menu == patch[f"{key}_menu_sha256"],
-            f"机身内容与 {key} 不符：sector={sector} menu={menu}")
+            f"The camera body contents do not match {key}: sector={sector} menu={menu}")
     print(f"LIVE_IMAGE_VERIFIED state={key} sector_sha256={sector} menu_sha256={menu}", flush=True)
 
 
 def connect(action):
     library = os.environ.get("A7M3_LIBUSB", "/opt/homebrew/lib/libusb-1.0.dylib")
     backend = usb.backend.libusb1.get_backend(find_library=lambda _: library)
-    require(backend is not None, "找不到 libusb；可通过 A7M3_LIBUSB 指定。")
+    require(backend is not None, "libusb not found; it can be specified with A7M3_LIBUSB.")
     deadline = time.monotonic() + 40
     device = None
     seen = False
@@ -206,7 +206,7 @@ def connect(action):
     print("WAITING_FOR_SONY_SERVICE_USB", flush=True)
     while time.monotonic() < deadline:
         devices = list(usb.core.find(find_all=True, idVendor=0x054c, idProduct=0x0336, backend=backend))
-        require(len(devices) <= 1, "检测到多台 Sony 维护设备，停止。")
+        require(len(devices) <= 1, "Multiple Sony maintenance devices detected; stopping.")
         if devices:
             if not seen:
                 seen = True
@@ -215,7 +215,7 @@ def connect(action):
             candidate = devices[0]
             try:
                 require(candidate.get_active_configuration()[(0, 0)].bInterfaceClass == 0xff,
-                        "维护接口类型与预期不符。")
+                        "The maintenance interface type is not the expected one.")
                 usb.util.claim_interface(candidate, 0)
                 device = candidate
                 break
@@ -225,7 +225,7 @@ def connect(action):
                 if exc.errno not in (13, 16, 19):
                     raise
         time.sleep(0.08)
-    require(device is not None, f"无法打开 Sony 维护 USB：{failure or '未枚举'}。")
+    require(device is not None, f"Cannot open the Sony maintenance USB: {failure or 'not enumerated'}.")
 
     try:
         driver = GenericUsbDriver(ClaimedBackend(device))

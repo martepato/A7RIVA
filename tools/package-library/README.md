@@ -1,29 +1,29 @@
-# A7M3 开发工具
+# A7M3 Developer Tools
 
-适用于 macOS 13 或更新版本。应用内置 v0.01 的 r5、r6 和 r7 三份原始发布 ZIP，也能打开本地的 QEMU 菜单和 FL 仿真。
+For macOS 13 or later. The app bundles the three original release ZIPs of v0.01 (r5, r6 and r7), and can also open the local QEMU menu and FL simulation.
 
-- **导出 ZIP**：按修订号另存为 `Sony_A7M3-v0.01-r5.zip`、`Sony_A7M3-v0.01-r6.zip` 或 `Sony_A7M3-v0.01-r7.zip`。只改文件名，内容保持原样。应用会先检查内置包的 SHA-256。
-- **批量核对**：可以一次选择多份旧下载、独立模块或加载器回读；从不同文件夹添加的结果也会一起显示。按内容识别，不依赖文件名。工具不解压、不执行所选文件。
-- **适用范围**：这些 ZIP 是创意外观模块的不同修订，不能叠加。r7 已验证的基线是匹配的 r6、机内加载器、菜单资源和机身色彩表。原厂 4.04 不能用这些 ZIP 初装。工具不连接相机或刷写。
+- **Export ZIP**: saves a copy named by revision as `Sony_A7M3-v0.01-r5.zip`, `Sony_A7M3-v0.01-r6.zip` or `Sony_A7M3-v0.01-r7.zip`. Only the file name changes; the contents stay as they are. The app first checks the SHA-256 of the bundled package.
+- **Batch check**: you can select several old downloads, standalone modules or loader readbacks at once; results added from different folders are shown together. Files are identified by content, not by file name. The tool does not extract or execute the selected files.
+- **Scope**: these ZIPs are different revisions of the Creative Look module and cannot be stacked. The verified baseline for r7 is a matching r6, the in-camera loader, the menu resources and the camera body color tables. Stock 4.04 cannot be first-installed with these ZIPs. The tool does not connect to the camera or flash it.
 
-## 本地开发与仿真
+## Local development and simulation
 
-1. **实现功能**：相机端的改动在 `payloads/` 下编译成 ARM 模块 `a7fl.so`。菜单原型在 `ui/` 下单独编译成模拟用 ELF。两者不是同一个产物。
-2. **看界面**：打开应用的「QEMU 仿真」，选择「原厂菜单模型」或「FL 创意外观模型」，点「启动 QEMU」。本机仓库的 `ui/build/` 已有模型时会自动找到；在别处打开应用时，可点「选择本地 ELF」手动指定。需要 Homebrew 安装的 `qemu-system-arm`，它在另一个窗口显示 640×480 LCD。
-3. **核对发布物**：切到「发布包」，比对 ZIP、模块或已有回读，按修订号导出。QEMU 结果只能验证模拟模型，不能当作发布 ZIP 在 Sony 固件上运行的证据。
+1. **Implement the feature**: camera-side changes are compiled under `payloads/` into the ARM module `a7fl.so`. The menu prototype is compiled separately under `ui/` into an ELF for simulation. The two are not the same artifact.
+2. **Look at the UI**: open "QEMU simulation" in the app, choose "Stock menu model" or "FL Creative Look model", and click "Start QEMU". If the local repository's `ui/build/` already has a model it is found automatically; when the app is opened elsewhere, click "Choose local ELF" to specify it manually. This needs `qemu-system-arm` installed with Homebrew, which shows the 640×480 LCD in a separate window.
+3. **Check release artifacts**: switch to "Release packages", compare ZIPs, modules or existing readbacks, and export by revision. QEMU results can only verify the simulation model; they cannot be taken as evidence that a release ZIP runs on Sony firmware.
 
-从源码生成模型需要本地已解包的 Sony 4.04 界面资源、Python Pillow 和 `arm-none-eabi-gcc`。从仓库根目录设置 `A7M3_FIRMWARE_ROOT` 指向解包目录，再运行 `python3 ui/build.py` 或 `python3 ui/build.py --fl`。更多按键和离线测试见 [QEMU 菜单实验](../../docs/ui.md)。应用 ZIP 不包含模型 ELF、Sony 资源或 QEMU。
+Generating the model from source requires locally unpacked Sony 4.04 UI resources, Python Pillow and `arm-none-eabi-gcc`. From the repository root, set `A7M3_FIRMWARE_ROOT` to the unpacked directory, then run `python3 ui/build.py` or `python3 ui/build.py --fl`. For more keys and offline tests see [QEMU menu lab](../../docs/ui.md). The app ZIP does not contain the model ELF, Sony resources or QEMU.
 
-QEMU 仿真禁用网络，不转发 USB。以前真机实验里的 UTM 承载 Linux USB 环境，与这里的菜单仿真是两回事。本工具不启动 UTM、不接管相机。
+The QEMU simulation has networking disabled and does not forward USB. The UTM used in earlier real-camera experiments hosted the Linux USB environment, which is a different thing from the menu simulation here. This tool does not start UTM and does not take over the camera.
 
-## 构建 macOS 应用
+## Building the macOS app
 
-在装有 Swift 6 和 macOS SDK 的 Mac 上运行 `bash tools/package-library/build.sh`。默认从本地 `.lab/release-assets/` 取三份原始 ZIP；也可把具有相同子目录布局的目录传给构建脚本：
+On a Mac with Swift 6 and the macOS SDK, run `bash tools/package-library/build.sh`. By default it takes the three original ZIPs from the local `.lab/release-assets/`; a directory with the same subdirectory layout can also be passed to the build script:
 
-| 修订 | 目录内的相对路径 |
+| Revision | Relative path inside the directory |
 | --- | --- |
 | r5 | `v0.01/Sony_A7M3-v0.01.zip` |
 | r6 | `v0.01-r6/Sony_A7M3-v0.01.zip` |
 | r7 | `v0.01-r7/Sony_A7M3-v0.01.zip` |
 
-输出在 `.lab/package-library/`。构建会验证三份 ZIP，生成包含 arm64 和 x86_64 的应用及分发 ZIP；应用使用 ad hoc 签名，未做 Apple 公证。应用可执行文件支持 `--catalog` 和 `--check auto <文件路径>`，用于离线核对。
+Output goes to `.lab/package-library/`. The build verifies the three ZIPs and produces an app containing arm64 and x86_64 plus a distribution ZIP; the app is ad hoc signed and not notarized by Apple. The app executable supports `--catalog` and `--check auto <file path>` for offline checking.

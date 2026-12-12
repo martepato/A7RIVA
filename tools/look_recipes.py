@@ -13,8 +13,8 @@ LOOKS = ('FL', 'FL2', 'FL3', 'FL4', 'FL5', 'FL6')
 FIELDS = ('contrast', 'highlights', 'shadows', 'fade', 'saturation', 'sharpness',
           'sharpness_range', 'clarity', 'grain', 'halation', 'black', 'curve_shadow',
           'midtone', 'curve_highlight', 'white', 'vignette')
-LABELS = ('对比度','高光','阴影','褪色','饱和度','锐度','锐度范围','清晰度',
-          '颗粒','光晕','黑位','暗部','中间调','亮部','白位','暗角')
+LABELS = ('Contrast','Highlights','Shadows','Fade','Saturation','Sharpness','Sharpness Range','Clarity',
+          'Grain','Halation','Black Point','Dark Tones','Midtones','Light Tones','White Point','Vignette')
 LOW = (-9,-9,-9,0,-9,-3,1,0,0,-9,-9,-9,-9,-9,-9,-9)
 HIGH = (9,9,9,9,9,3,5,9,9,9,9,9,9,9,9,9)
 BUILD = b'37114_13.2026020901'.ljust(24, b'\0')
@@ -150,7 +150,7 @@ def main():
         if a.out.exists():
             raise ValueError('Output already exists')
         render(a.out,tables[:7],Codec((a.bundle/'codec.bin').read_bytes()),a.font,
-               '配方色彩及五点曲线模拟｜非真机 JPEG，不含拍后效果')
+               'Recipe color and five-point curve simulation | not an on-camera JPEG, excludes post-capture effects')
         return
     slot,raws,(generation,mode,banks,crc) = baseline(a,identity)
     if a.action=='export':

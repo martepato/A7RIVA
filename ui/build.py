@@ -78,12 +78,12 @@ def native_headings(chinese_blob=None):
 def playground_settings(path):
     config = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(config, dict) or set(config) != {"menu_title", "highlight"}:
-        raise ValueError("playground.json 需要 menu_title 和 highlight 两项")
+        raise ValueError("playground.json needs both menu_title and highlight")
     title, accent = config["menu_title"], config["highlight"]
     if not isinstance(title, str) or not re.fullmatch(r"[\u4e00-\u9fff]{4}/[\u4e00-\u9fff]{4}", title):
-        raise ValueError("menu_title 请写成「四个汉字/四个汉字」，保持原字符串的字节长度")
+        raise ValueError("menu_title must be written as 'four Chinese characters/four Chinese characters', keeping the byte length of the original string")
     if not isinstance(accent, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
-        raise ValueError("highlight 请用 #RRGGBB 格式，比如 #275BA8")
+        raise ValueError("highlight must use the #RRGGBB format, e.g. #275BA8")
     src = (APP / "string_simplifiedchinese.uxc").read_bytes()
     patched = bytearray(src)
     old = "影像质量/影像尺寸".encode()
@@ -91,7 +91,7 @@ def playground_settings(path):
     for key, suffix in ((0x4F7E6, b""), (0x4F7E7, b"${v1}")):
         record = key.to_bytes(3, "little") + b"\x1e" + old + suffix + b"\0"
         if src.count(record) != 1 or len(old) != len(new):
-            raise ValueError(f"原厂资源记录 0x{key:X} 不符合预期，未生成实验副本")
+            raise ValueError(f"Stock resource record 0x{key:X} is not as expected; no experimental copy was generated")
         start = src.index(record) + 4
         patched[start:start+len(old)] = new
     return bytes(patched), int(accent[1:], 16)

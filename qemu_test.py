@@ -23,12 +23,12 @@ def payload(name):
     log = (LAB / "qemu.log").read_text()
     content = path.read_bytes()
     require(0 < len(content) <= 16384 and content[:6] == b"\x7fELF\x01\x01" and
-            content[16:20] == b"\x03\0(\0", "载荷不是预期的 ARM32 共享对象。")
+            content[16:20] == b"\x03\0(\0", "The payload is not the expected ARM32 shared object.")
     require(sha(content) == witnesses["payloads"].get(name) and MARKERS[name] in log and
-            "QEMU_ALL_TESTS_PASSED" in log, f"{name} 尚未通过 QEMU。")
+            "QEMU_ALL_TESTS_PASSED" in log, f"{name} has not passed QEMU yet.")
     if name in ("write", "restore"):
         require(witnesses.get("patch_sha256") == file_sha(LAB / "patch.json"),
-                "镜像构建清单已改变。请重新运行 qemu-test，再写入真机。")
+                "The image build manifest has changed. Re-run qemu-test before writing to the real camera.")
     return content
 
 
@@ -118,6 +118,6 @@ def test(kernel, busybox, sony_root, read_only):
         print(text, end="")
         require(result.returncode == 0 and "QEMU_ALL_TESTS_PASSED" in text and
                 all(MARKERS[name] in text for name in enabled) and
-                (read_only or "QEMU_WRONG_PREIMAGE_REFUSED" in text), "QEMU 测试失败。")
+                (read_only or "QEMU_WRONG_PREIMAGE_REFUSED" in text), "The QEMU test failed.")
         proof = {"payloads": witnesses, "patch_sha256": patch_digest}
         atomic(LAB / "qemu-tests.json", (json.dumps(proof, indent=2) + "\n").encode())

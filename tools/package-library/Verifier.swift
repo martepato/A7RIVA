@@ -7,9 +7,9 @@ enum Revision: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .r7: "返回菜单立即显示「完成」"
-        case .r6: "保存前确认，可取消"
-        case .r5: "增强 FL 和五项拍摄调节"
+        case .r7: "Returning to the menu immediately shows \"Complete\""
+        case .r6: "Confirmation before saving; can be cancelled"
+        case .r5: "Enhanced FL and five shooting adjustments"
         }
     }
 
@@ -38,9 +38,9 @@ enum FileKind: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .package: "发布 ZIP"
-        case .module: "a7fl.so 模块回读"
-        case .loader: "viewUnified2.so 加载器回读"
+        case .package: "Release ZIP"
+        case .module: "a7fl.so module readback"
+        case .loader: "viewUnified2.so loader readback"
         }
     }
 
@@ -80,15 +80,15 @@ enum CheckStatus: String {
 
     var label: String {
         switch self {
-        case .r7Package: "匹配 r7 发布 ZIP"
-        case .r6Package: "匹配 r6 历史 ZIP"
-        case .r5Package: "匹配 r5 历史 ZIP"
-        case .r7Module: "匹配 r7 模块"
-        case .r6Module: "匹配 r6 模块"
-        case .r5Module: "匹配 r5 模块"
-        case .knownLoader: "匹配已验收机身的加载器"
-        case .unknown: "与已知版本不匹配"
-        case .unreadable: "无法读取普通文件"
+        case .r7Package: "Matches the r7 release ZIP"
+        case .r6Package: "Matches the r6 historical ZIP"
+        case .r5Package: "Matches the r5 historical ZIP"
+        case .r7Module: "Matches the r7 module"
+        case .r6Module: "Matches the r6 module"
+        case .r5Module: "Matches the r5 module"
+        case .knownLoader: "Matches the loader of the accepted camera body"
+        case .unknown: "Does not match any known version"
+        case .unreadable: "Cannot read as a regular file"
         }
     }
 

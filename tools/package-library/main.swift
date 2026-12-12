@@ -2,8 +2,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum CameraState: String, CaseIterable, Identifiable {
-    case unsure = "不确定"
-    case stock = "原厂"
+    case unsure = "Not sure"
+    case stock = "Stock"
     case r5 = "r5"
     case r6 = "r6"
     case r7 = "r7"
@@ -11,11 +11,11 @@ enum CameraState: String, CaseIterable, Identifiable {
 
     var advice: String {
         switch self {
-        case .unsure: "Sony 4.04 版本号无法区分原厂和项目修订。请按实际已安装的模块选择。"
-        case .stock: "三份 ZIP 都只有创意外观模块，原厂 4.04 没有对应的初装包。"
-        case .r5: "r6 以匹配的 r5 为更新基线；r7 的验证基线是 r6。"
-        case .r6: "r7 以匹配的 r6 为更新基线，还依赖机内加载器、菜单资源和机身色彩表。"
-        case .r7: "r7 是本库收录的最新修订，已安装就无需重复更新。"
+        case .unsure: "The Sony 4.04 version number cannot distinguish stock from the project revisions. Choose according to the module actually installed."
+        case .stock: "All three ZIPs contain only the Creative Look module; there is no matching first-install package for stock 4.04."
+        case .r5: "r6 uses a matching r5 as its update baseline; the verified baseline for r7 is r6."
+        case .r6: "r7 uses a matching r6 as its update baseline, and also depends on the in-camera loader, the menu resources and the camera body color tables."
+        case .r7: "r7 is the latest revision in this library; if it is already installed there is no need to update again."
         }
     }
 }
@@ -59,9 +59,9 @@ struct LibraryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("A7M3 · 发布包工具")
+                Text("A7M3 · Release package tool")
                     .font(.system(size: 28, weight: .semibold))
-                Text("ILCE-7M3 / Sony 4.04   ·   v0.01 创意外观实验版")
+                Text("ILCE-7M3 / Sony 4.04   ·   v0.01 Creative Look experimental edition")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -74,7 +74,7 @@ struct LibraryView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
-            Text("离线工具，只校验和导出文件。不会连接或写入相机。")
+            Text("Offline tool; it only verifies and exports files. It does not connect to or write to the camera.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -83,7 +83,7 @@ struct LibraryView: View {
         .fileImporter(isPresented: $model.isPicking, allowedContentTypes: [.item], allowsMultipleSelection: true) { selection in
             switch selection {
             case .success(let urls): verify(urls)
-            case .failure: model.message = "无法打开选中的文件。"
+            case .failure: model.message = "Cannot open the selected file."
             }
         }
         .fileExporter(
@@ -91,8 +91,8 @@ struct LibraryView: View {
             contentType: .zip, defaultFilename: model.exportName
         ) { result in
             switch result {
-            case .success(let url): model.message = "已导出 \(url.lastPathComponent)"
-            case .failure: model.message = "未能导出 ZIP，请检查目标目录。"
+            case .success(let url): model.message = "Exported \(url.lastPathComponent)"
+            case .failure: model.message = "Could not export the ZIP; check the destination directory."
             }
         }
     }
@@ -109,26 +109,26 @@ struct LibraryView: View {
                             .frame(width: 28, alignment: .leading)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(revision.title).font(.body.weight(.medium))
-                            Text(model.archives[revision] == nil ? "缺失或校验失败" : (revision == .r7 ? "库内最新 · SHA-256 匹配" : "历史版 · SHA-256 匹配"))
+                            Text(model.archives[revision] == nil ? "Missing or failed verification" : (revision == .r7 ? "Latest in library · SHA-256 matches" : "Historical version · SHA-256 matches"))
                                 .font(.caption)
                                 .foregroundStyle(model.archives[revision] == nil ? Color.orange : Color.secondary)
                         }
                         Spacer()
-                        Button("导出 ZIP…") { export(revision) }
+                        Button("Export ZIP…") { export(revision) }
                             .disabled(model.archives[revision] == nil)
-                            .accessibilityLabel("导出 \(revision.rawValue) ZIP")
+                            .accessibilityLabel("Export \(revision.rawValue) ZIP")
                     }
                 }
             }
             .padding(.vertical, 5)
         } label: {
-            Label("内置发布包", systemImage: "archivebox")
+            Label("Built-in release packages", systemImage: "archivebox")
         }
     }
 
     private var cameraCompatibility: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Picker("机身已有版本", selection: $model.cameraState) {
+            Picker("Version already in the camera body", selection: $model.cameraState) {
                 ForEach(CameraState.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -142,21 +142,21 @@ struct LibraryView: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("自动识别发布 ZIP、a7fl.so 和加载器回读")
+                    Text("Automatically identifies release ZIPs, a7fl.so and loader readbacks")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
                     if !model.results.isEmpty {
-                        Button("清空") { model.results.removeAll() }
+                        Button("Clear") { model.results.removeAll() }
                             .disabled(model.isChecking)
                     }
-                    Button("添加文件…") { model.isPicking = true }
+                    Button("Add files…") { model.isPicking = true }
                         .disabled(model.isChecking)
                 }
                 if model.isChecking {
-                    ProgressView("正在校验…").controlSize(.small)
+                    ProgressView("Verifying…").controlSize(.small)
                 } else if !model.results.isEmpty {
-                    Text("已识别 \(model.results.filter { $0.status.matched }.count) / \(model.results.count) 个文件")
+                    Text("Identified \(model.results.filter { $0.status.matched }.count) / \(model.results.count) files")
                         .font(.caption)
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 5) {
@@ -170,7 +170,7 @@ struct LibraryView: View {
             }
             .padding(.vertical, 5)
         } label: {
-            Label("批量核对已有文件", systemImage: "doc.text.magnifyingglass")
+            Label("Batch-check existing files", systemImage: "doc.text.magnifyingglass")
         }
     }
 
@@ -215,10 +215,10 @@ struct LibraryView: View {
 
 struct LibraryApp: App {
     var body: some Scene {
-        Window("A7M3 开发工具", id: "library") {
+        Window("A7M3 Developer Tools", id: "library") {
             TabView {
-                LibraryView().tabItem { Label("发布包", systemImage: "archivebox") }
-                SimulatorView().tabItem { Label("QEMU 仿真", systemImage: "display") }
+                LibraryView().tabItem { Label("Release packages", systemImage: "archivebox") }
+                SimulatorView().tabItem { Label("QEMU simulation", systemImage: "display") }
             }
             .frame(minHeight: 460)
         }

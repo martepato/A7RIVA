@@ -1,152 +1,152 @@
-# 颗粒优先研究（2026-11-14）
+# Grain-first research (2026-11-14)
 
-相机持久固件仍是已验收 r14。已完成合成缓冲区颗粒基准、内核模块加载与回调自检；普通拍摄已真实命中分块编码包装，完整输入记录确认当前模式没有暴露 CPU 源像素地址，正在追踪其上游 VFX 交接。没有刷入颗粒固件或修改真实照片像素。光晕后续研究。
+The camera's persistent firmware is still the accepted r14. The synthetic-buffer grain benchmark, kernel module loading and the callback self-test are complete; ordinary shooting has really hit the chunked encode wrapper, the complete input record confirms that the current mode does not expose a CPU source pixel address, and its upstream VFX handoff is being traced. No grain firmware has been flashed and no real photo pixels have been modified. Halation is to be researched later.
 
-## 最新范围：只处理拍摄成片
+## Latest scope: process captured photos only
 
-用户随后明确选择「拍完渲染，不要实时」。颗粒路线改为拍摄后处理，不再要求普通取景生效。目标优先是在 JPEG 编码前处理已完成拍摄的 YUV，保留色度，避免解码再编码造成额外损失；接口未确认前不承诺已经能在机内成片中生效。
+The user then explicitly chose "render after capture, not real-time". The grain route changes to post-capture processing and is no longer required to take effect in ordinary live view. The preferred goal is to process the YUV of the completed capture before JPEG encoding, preserving chroma and avoiding the extra loss of decoding and re-encoding; until the interface is confirmed, no promise is made that it can already take effect in in-camera output.
 
-新增 a7_film_capture_grain_dispatch：预览请求直接跳过，甚至不获取帧；仅拍摄路径从当前 FL／FL2／FL3 设置快照中读取颗粒，光晕强制关闭。颗粒为 0 或创意外观关闭时跳过处理。使用独占帧接口的 CPU 同步、处理、设备同步和释放顺序；工作区半径固定为 1，6000 像素宽时要求 42,000 字节工作区，未包含图像缓冲。
+Added a7_film_capture_grain_dispatch: preview requests are skipped outright, without even acquiring the frame; only the capture path reads grain from the current FL/FL2/FL3 settings snapshot, and halation is forced off. Processing is skipped when grain is 0 or Creative Look is off. It uses the exclusive frame interface's order of CPU sync, processing, device sync and release; the workspace radius is fixed at 1, and at a width of 6000 pixels a 42,000-byte workspace is required, not including the image buffer.
 
-原始图像仍由调用者提供。该入口不接收压缩 JPEG，不负责读写 RAW／JPEG 文件，也没有安装到 Sony 拍摄调度器。源缓冲合法并不等于 JPEG 可以发布：修改后同步失败须隔离该帧，不能继续编码部分处理的内容。
+The original image is still supplied by the caller. This entry point does not accept compressed JPEG, is not responsible for reading or writing RAW/JPEG files, and has not been installed into the Sony capture scheduler. A valid source buffer does not mean the JPEG can be published: if sync fails after modification the frame must be quarantined, and partially processed content must not continue on to encoding.
 
-Mac ASan/UBSan 与 ARM QEMU 的扩展测试均通过 7,311 案例、89,639,624 检查，包含三个风格各自的拍摄颗粒、连续预览请求零访问、提交时参数快照、光晕排除以及关闭／零强度跳过。证据 .lab/film-frame/proof.json。此前两路实时预览目标已被本节取代，颗粒不再以满足取景帧预算为前提。
+The extended tests on Mac ASan/UBSan and ARM QEMU both pass 7,311 cases and 89,639,624 checks, including capture grain for each of the three looks, zero access on consecutive preview requests, the parameter snapshot at submission, halation exclusion, and skipping when off/at zero strength. Evidence .lab/film-frame/proof.json. The earlier two real-time preview targets are superseded by this section; grain is no longer conditional on meeting the live view frame budget.
 
-## 本轮实现与验证
+## This round's implementation and verification
 
-在 a7-film-frame.c 增加纯颗粒路径，只写亮度 Y，保留 Cb/Cr 与行尾填充。宽度大于参考宽度 576 时，缓存两条参考噪声扫描线，相邻输出行复用；保持原算法的整数舍入、尺度、种子、强度 0–9 和两种亮度范围。
+Added a grain-only path to a7-film-frame.c that writes only luma Y, preserving Cb/Cr and end-of-row padding. When the width is greater than the reference width 576, two reference noise scanlines are cached and reused by adjacent output rows; the original algorithm's integer rounding, scale, seed, strength 0–9 and two luma ranges are kept.
 
-缓存使用已有工作区中的 2,308 字节，无新增堆分配；公共接口仍要求原工作区大小，不宣称减少了接口内存要求。关闭颗粒时逐字节恒等。
+The cache uses 2,308 bytes of the existing workspace, with no new heap allocation; the public interface still requires the original workspace size, and no claim is made that the interface's memory requirement has been reduced. With grain off the result is byte-for-byte identical.
 
-主机 ASan/UBSan 对照原算法通过 1,680 组：四种 YUV 排列、两种范围、0–9 强度、三种种子、2/24/576/578/960/6000/16384 宽度。检查完整像素、色度、行尾填充及工作区边界。原帧内核及调度在主机和 ARM QEMU 均通过 7,307 案例、89,638,820 检查。
+Host ASan/UBSan against the original algorithm passes 1,680 groups: four YUV layouts, two ranges, strengths 0–9, three seeds, and widths 2/24/576/578/960/6000/16384. Complete pixels, chroma, end-of-row padding and workspace bounds are checked. The original frame kernel and dispatch pass 7,307 cases and 89,638,820 checks on both the host and ARM QEMU.
 
-证据：.lab/grain-fast/proof.json、.lab/film-frame/proof.json。
+Evidence: .lab/grain-fast/proof.json, .lab/film-frame/proof.json.
 
-## 相机 CPU 实测
+## Camera CPU measurements
 
-同次连接执行原版和优化版，输入是自建 UYVY 合成缓冲。每格为单次调用，不代表持续帧率或显示／编码的总耗时。
+The original and optimized versions were run in the same connection, with a self-built UYVY synthetic buffer as input. Each cell is a single call and does not represent a sustained frame rate or the total time of display/encoding.
 
-| 尺寸／强度 | 原版 | 优化版 | 比率 |
+| Size/strength | Original | Optimized | Ratio |
 |---|---:|---:|---:|
-| 320×180／3 | 17.788 ms | 11.431 ms | 1.56× |
-| 320×180／6 | 17.364 ms | 10.660 ms | 1.63× |
-| 320×180／9 | 20.362 ms | 10.426 ms | 1.95× |
-| 640×360／3 | 164.748 ms | 53.707 ms | 3.07× |
-| 640×360／6 | 166.237 ms | 54.326 ms | 3.06× |
-| 640×360／9 | 165.317 ms | 54.228 ms | 3.05× |
-| 960×540／3 | 298.185 ms | 94.648 ms | 3.15× |
-| 960×540／6 | 未运行 | 95.766 ms | — |
-| 960×540／9 | 未运行 | 96.927 ms | — |
+| 320×180/3 | 17.788 ms | 11.431 ms | 1.56× |
+| 320×180/6 | 17.364 ms | 10.660 ms | 1.63× |
+| 320×180/9 | 20.362 ms | 10.426 ms | 1.95× |
+| 640×360/3 | 164.748 ms | 53.707 ms | 3.07× |
+| 640×360/6 | 166.237 ms | 54.326 ms | 3.06× |
+| 640×360/9 | 165.317 ms | 54.228 ms | 3.05× |
+| 960×540/3 | 298.185 ms | 94.648 ms | 3.15× |
+| 960×540/6 | not run | 95.766 ms | — |
+| 960×540/9 | not run | 96.927 ms | — |
 
-原版在第 10 个组合后达到既定时间限制而停止，没有重试或放宽限制。优化版全部 12 个组合完成，包括每种尺寸的关闭状态。双方已完成组合的输入／输出 FNV 校验一致，分别与主机相同；这是校验值核对，不是相机全像素逐字节回读。两次临时模块和报告均已清理。
+The original version stopped after the 10th combination on reaching the preset time limit; it was not retried and the limit was not relaxed. The optimized version completed all 12 combinations, including the off state for each size. For the combinations both completed, the input/output FNV checksums agree, and each matches the host; this is a checksum comparison, not a byte-for-byte readback of all pixels from the camera. Both temporary modules and reports have been cleaned up.
 
-证据 .lab/grain-comparison/1794665958296087000/proof.json 包含原始报告和源码身份；camera_run=true、full_comparison=false、temporary_files_removed=true、firmware_written=false。不能宣称两版全部组合都已完成。
+Evidence .lab/grain-comparison/1794665958296087000/proof.json contains the raw reports and source identity; camera_run=true, full_comparison=false, temporary_files_removed=true, firmware_written=false. It cannot be claimed that both versions completed all combinations.
 
-24 MP 只做本机对照，没有在相机申请满尺寸合成缓冲。960×540 的约 95 ms 已超过 30 fps 的整帧预算约 33 ms，直接阻塞插入显示路径不合适；用户最新选择拍后处理，此帧率限制不再作为交付前提。单张全尺寸实际耗时仍待测。
+24 MP was only compared on the host; no full-size synthetic buffer was allocated on the camera. About 95 ms at 960×540 already exceeds the whole-frame budget of about 33 ms at 30 fps, so inserting it as a direct block into the display path is unsuitable; the user's latest choice is post-capture processing, so this frame-rate limit is no longer a delivery precondition. The actual time for a single full-size frame is still to be measured.
 
-## 接口研究结论
+## Interface research conclusions
 
-已有真实 UYVY 抽样来自解码／显示元数据路径，尚无普通连续取景独占写入证明。JPEG 编码阶段已有静态和 QEMU 控制流证据，但源句柄派生不等于 CPU 获得可写帧。原厂粗颗粒黑白属于照片效果分支，尚未证明可以独立叠加到彩色 FL。详见 [FL3 帧接口调查](fl3-film-controls.md)。
+The existing real UYVY samples come from the decode/display metadata path; there is not yet proof of exclusive write access for ordinary continuous live view. There is static and QEMU control-flow evidence for the JPEG encode stage, but deriving a source handle does not mean the CPU obtains a writable frame. The stock coarse-grain black-and-white belongs to the picture effect branch, and it has not been proven that it can be overlaid independently on the color FL. See [FL3 frame interface investigation](fl3-film-controls.md).
 
-下一步仅定位拍摄完成到 JPEG 编码前的帧交接，确认格式、有效尺寸与跨度、写入所有权、缓存同步和释放时序。随后评估单张处理时间、连拍排队和取消；无需继续追踪普通取景入口。颗粒菜单尚未接进驻留模块；schema 4 的三个风格虽已预留颗粒字段，字段存在不等于画面生效。
+The next step is only to locate the frame handoff between capture completion and JPEG encoding, confirming the format, effective size and stride, write ownership, cache sync and release timing. After that, evaluate single-frame processing time, burst queuing and cancellation; there is no need to keep tracing the ordinary live view entry. The grain menu has not yet been wired into the resident module; although the three looks in schema 4 already reserve a grain field, the existence of the field does not mean it takes effect in the picture.
 
-## JPEG 前交接追踪（本轮新增）
+## Pre-JPEG handoff tracing (new this round)
 
-本轮 USB 只检查连接，UTM 确认相机存在。未加载新的拍摄探针，未修改真机像素或写入固件。
+This round, USB was only used to check the connection; UTM confirmed the camera is present. No new capture probe was loaded, and no real-camera pixels were modified or firmware written.
 
-`research/capture_grain_route.py` 针对固定 4.04 AV-CAM 校验了 19 处调用、26 条指令和 8 个原厂日志身份。下列均为 **AV-CAM 文件偏移**，不能作为 Linux `a7fl.so` 的函数地址使用：
+`research/capture_grain_route.py` verified 19 call sites, 26 instructions and 8 stock log identities against the fixed 4.04 AV-CAM. All of the following are **AV-CAM file offsets** and cannot be used as function addresses in the Linux `a7fl.so`:
 
-| 位置 | 已确认的作用 |
+| Location | Confirmed role |
 |---|---|
-| `0x34f5ec` | 原厂 SoftFocus 拍摄阶段，读取源、目标、工作区句柄 |
-| `context+0x62f6 / +0x62f8 / +0x6316` | 分别传入的源、目标、工作区句柄 |
-| `0x54ccd4` | 打包 SA 处理参数；源、目标、工作区地址要求 128 字节对齐，宽度、行偏移要求 16 对齐，高度要求 8 对齐 |
-| `0x54a928 → 0x3a5520` | 查询资源，检查单一范围，获得用于后续参数的地址；不构成 Linux 的独占可写授权 |
-| `0x646ddc → 0x1dc34` | 一种地址转换分支最终调用平台表 `+0x304`；该平台回调和缓存同步尚未绑定 |
-| `0x7d4d6a → 0x54a7a4` | SA 功能号 `0x18`，先发送后等待完成；发送路径使用端点 `0x101`、命令 `0x41` |
-| `0x326ef4`，参数 8 | 交换源／目标句柄及相应资源类型 |
-| `0x34018c` | JPEG 阶段从交换后的源槽位生成 StdYc 描述，再提交编码 |
+| `0x34f5ec` | Stock SoftFocus capture stage; reads the source, destination and workspace handles |
+| `context+0x62f6 / +0x62f8 / +0x6316` | The source, destination and workspace handles passed in, respectively |
+| `0x54ccd4` | Packs the SA processing parameters; source, destination and workspace addresses must be 128-byte aligned, width and row offset 16-aligned, height 8-aligned |
+| `0x54a928 → 0x3a5520` | Queries the resource, checks for a single range, and obtains the address used for later parameters; does not constitute an exclusive write grant on Linux |
+| `0x646ddc → 0x1dc34` | One address-translation branch ultimately calls platform table `+0x304`; that platform callback and cache sync have not yet been bound |
+| `0x7d4d6a → 0x54a7a4` | SA function number `0x18`, send first and then wait for completion; the send path uses endpoint `0x101`, command `0x41` |
+| `0x326ef4`, parameter 8 | Swaps the source/destination handles and the corresponding resource types |
+| `0x34018c` | The JPEG stage generates a StdYc description from the swapped source slot, then submits for encoding |
 
-扩展 `research/jpeg_stage_fixture.py`：在 QEMU 运行**原厂 SoftFocus 阶段、原厂句柄交换函数，再运行原厂 JPEG 阶段**。处理服务、分配和编码传输仍由夹具替代，不处理真实图像。新增 11 个案例，总计 **48 个案例、1,878 项检查**通过：
+Extended `research/jpeg_stage_fixture.py`: in QEMU, run the **stock SoftFocus stage, the stock handle-swap function, then the stock JPEG stage**. The processing service, allocation and encode transport are still replaced by the fixture, and no real image is processed. 11 cases were added, for a total of **48 cases and 1,878 checks** passing:
 
-- 完成状态为 1 后，目标句柄及类型成为 JPEG 描述的输入。
-- 资源缺失、配置失败、处理失败、完成状态异常时，不交换源／目标。
-- 原厂清理函数报错后仍会交换并继续。这是观察到的原厂行为，**不能据此把自制颗粒的像素同步失败也当成成功**。
+- After the completion status is 1, the destination handle and type become the input of the JPEG description.
+- When the resource is missing, configuration fails, processing fails, or the completion status is abnormal, source/destination are not swapped.
+- After the stock cleanup function reports an error, it still swaps and continues. This is observed stock behavior; **it must not be used as grounds to also treat a pixel sync failure of the custom grain as success**.
 
-证据分别为 `.lab/capture-grain-route/proof.json` 和 `.lab/jpeg-capture-handoff/proof.json`。其中像素格式、可写所有权、缓存同步、真实编码和刷机状态仍明确为未验证／未执行。
+The evidence is `.lab/capture-grain-route/proof.json` and `.lab/jpeg-capture-handoff/proof.json` respectively. In them, pixel format, write ownership, cache sync, real encoding and flash status are still explicitly unverified/not executed.
 
-尚缺的不是一行菜单开关：需要把自制颗粒接到 SA／AV-CAM 的实际处理阶段，或证明一个能暂停该阶段、完成像素写入后再交回编码的 Linux 通道。目前已验证的 `a7fl.so` 单模块安装流程没有这项绑定。现有元数据探针是解码路径，不能拿它冒充这一拍摄入口；本轮因此没有构建或刷入一个宣称颗粒可用的更新包。
+What is missing is not a one-line menu switch: the custom grain needs to be hooked into the actual SA/AV-CAM processing stage, or a Linux channel must be proven that can pause that stage, finish the pixel write, and then hand back to encoding. The currently verified `a7fl.so` single-module install flow does not have this binding. The existing metadata probe is on the decode path and cannot be passed off as this capture entry; so this round did not build or flash an update package claiming grain is usable.
 
-## 复现
+## Reproduction
 
-运行 research/grain_fast_test.py 检查新旧算法，research/film_frame_test.py 检查内核与调度，research/grain_camera_benchmark.py 默认只构建主机参考。
+Run research/grain_fast_test.py to check the new and old algorithms, research/film_frame_test.py to check the kernel and dispatch; research/grain_camera_benchmark.py by default only builds the host reference.
 
-在已配置的实验机连接 UTM 后，对 research/grain_camera_benchmark.py 添加 --live 才执行机身合成内存基准。它不安装显示回调或更新固件。Python、libusb 和 UTM 使用本机实验环境，详见 [操作手册](updater.md)。
+With the configured experimental camera connected to UTM, adding --live to research/grain_camera_benchmark.py is what runs the on-camera synthetic memory benchmark. It does not install a display callback or update firmware. Python, libusb and UTM use the local experimental environment; see the [operations manual](updater.md).
 
-JPEG 前交接证据可离线复现（`A7M3_AVCAM` 指向本机提取的 4.04 `av-cam.bin`）：
+The pre-JPEG handoff evidence can be reproduced offline (`A7M3_AVCAM` points to the locally extracted 4.04 `av-cam.bin`):
 
 ```sh
 PYTHONPATH=.lab/research-deps:research python3 research/capture_grain_route.py --avcam "$A7M3_AVCAM"
 python3 research/jpeg_stage_fixture.py --avcam "$A7M3_AVCAM" --out .lab/jpeg-capture-handoff
 ```
 
-## 真机缓存函数表与 DMM 独占机制（后续实查）
+## Real-camera cache function table and DMM exclusive mechanism (follow-up investigation)
 
-本轮进一步确认了真实装载环境。AV-CAM 使用 LIRO 的内核侧接口；它不是 `a7fl.so` 用户进程中可直接调用的函数。相机仍是 r14，以下操作只运行临时读取模块并清理，没有修改拍摄帧、加载新的内核模块或更新固件。
+This round further confirmed the real load environment. AV-CAM uses LIRO's kernel-side interface; these are not functions that can be called directly from the `a7fl.so` user process. The camera is still r14; the operations below only ran a temporary read module and cleaned up, without modifying capture frames, loading a new kernel module or updating firmware.
 
-`research/cache_symbols_probe.py` 两次在真机读取 `/proc/kallsyms`。第二次还通过只读 `/dev/mem` 做了 9 次有界读取：
+`research/cache_symbols_probe.py` read `/proc/kallsyms` on the real camera twice. The second time it also made 9 bounded reads through read-only `/dev/mem`:
 
-- 内核 `phys_mem_access_prot` 的代码片段与本地固定散列的 `vmlinux.bin` 一致。
-- AV-CAM 地址转换包装函数的代码片段与本地 `av-cam.bin` 一致。
-- AV-CAM 根地址为 `0x635c6000`，实际导入表为 `0x635c60b4`。
-- 导入表 `+0x2fc`、`+0x300` 分别匹配当前内核符号中的 LIRO `cache_flush_range`、`cache_inv_range`；`+0x304`、`+0x308`、`+0x30c` 分别匹配 `arch_phys_to_noncache`、`arch_phys_to_cache`、`arch_va_to_phys`。
+- The code fragment of the kernel's `phys_mem_access_prot` matches the local fixed-hash `vmlinux.bin`.
+- The code fragment of the AV-CAM address-translation wrapper function matches the local `av-cam.bin`.
+- The AV-CAM root address is `0x635c6000`, and the actual import table is at `0x635c60b4`.
+- Import table `+0x2fc` and `+0x300` match LIRO's `cache_flush_range` and `cache_inv_range` in the current kernel symbols, respectively; `+0x304`, `+0x308` and `+0x30c` match `arch_phys_to_noncache`, `arch_phys_to_cache` and `arch_va_to_phys`, respectively.
 
-原厂 `liro.ko` 的代码与重定位表显示，两个缓存函数接收的是**物理地址和长度**：先转换为缓存地址，再调用 CPU 缓存接口；随后在存在相应外层缓存回调时，对物理起止地址执行清理或失效。函数名中的 `flush` 不能被理解成任意用户地址上的 `msync`。本轮只确认了真机函数表对应关系，**没有调用缓存函数，也没有证明某张照片已经同步成功**。
+The code and relocation table of the stock `liro.ko` show that the two cache functions take a **physical address and length**: they first convert to a cache address, then call the CPU cache interface; then, where the corresponding outer-cache callback exists, they perform a clean or invalidate on the physical start and end addresses. The `flush` in the function name must not be understood as an `msync` on an arbitrary user address. This round only confirmed the real-camera function table correspondence; **no cache function was called, and it was not proven that any photo has been synced successfully**.
 
-只读证据：`.lab/cache-symbols/1794667780803609000/`，`route_status=0`、两段代码匹配，临时文件清理完成。前一次仅符号读取在 `.lab/cache-symbols/1794667399847343000/`。实际 LIRO 装载地址可能变化，不能把本次符号地址直接硬编码到发布版。
+Read-only evidence: `.lab/cache-symbols/1794667780803609000/`, `route_status=0`, both code fragments match, and temporary file cleanup is complete. The previous symbols-only read is in `.lab/cache-symbols/1794667399847343000/`. The actual LIRO load address may change; the symbol addresses from this run cannot be hard-coded directly into a release.
 
-同时检查了原厂 `dmm.ko`：`SetUnitAccInfo` 是访问日志记录，不是锁。`dmm_unit_ctrl_Open` 的模式 4 才有独占状态转换。新增 `research/dmm_exclusive_fixture.py`，在 QEMU 执行原厂 Open、Close 和句柄解析代码，仅替换模块加载重定位和资源记录所在内存。**24 项检查通过**，证据 `.lab/dmm-exclusive/proof.json`：
+The stock `dmm.ko` was also examined: `SetUnitAccInfo` is access log recording, not a lock. Only mode 4 of `dmm_unit_ctrl_Open` has an exclusive state transition. Added `research/dmm_exclusive_fixture.py`, which executes the stock Open, Close and handle-resolution code in QEMU, replacing only the module load relocations and the memory holding the resource records. **24 checks pass**, evidence `.lab/dmm-exclusive/proof.json`:
 
-- 无现存打开引用、无 rendezvous 引用时，模式 4 进入状态 3。
-- 独占期间，模式 0、1、4 均被拒绝；关闭后恢复可打开状态。
-- 普通共享引用尚未全部关闭时拒绝独占；最后一个引用关闭后可独占。
-- 错误句柄代次、失效资源、未知模式和计数溢出不会取得独占。
+- With no existing open references and no rendezvous references, mode 4 enters state 3.
+- During exclusivity, modes 0, 1 and 4 are all rejected; after close, the openable state is restored.
+- Exclusivity is refused while ordinary shared references have not all been closed; after the last reference is closed, exclusivity can be obtained.
+- A wrong handle generation, an invalidated resource, an unknown mode and a count overflow do not obtain exclusivity.
 
-这证明的是 DMM 的资源状态机，不证明拍摄 DMA 的所有消费者都遵守这个锁。现有生产 `a7_dmm_open` 仍使用原来的共享读取模式，没有擅自改成模式 4。
+What this proves is the DMM resource state machine; it does not prove that all consumers of the capture DMA honor this lock. The existing production `a7_dmm_open` still uses the original shared read mode and has not been changed to mode 4 on its own initiative.
 
-下一项实际接入工作已经明确：在 AV-CAM 的 JPEG 前阶段建立内核侧回调，取得该次拍摄的资源、格式和跨度，在对应资源生命周期内调用颗粒与上述缓存接口，再交回原厂编码流程。现有 `a7fl.so` 只能提供菜单和设置；单独往它加入这几个内核地址不能完成调用。内核回调尚未实现和真机验证，所以本轮仍无可刷入的拍后颗粒候选。
+The next actual integration task is now clear: establish a kernel-side callback at AV-CAM's pre-JPEG stage, obtain that capture's resource, format and stride, call grain and the cache interfaces above within the corresponding resource lifetime, and then hand back to the stock encode flow. The existing `a7fl.so` can only provide the menu and settings; merely adding these kernel addresses to it cannot complete the call. The kernel callback has not yet been implemented or verified on the real camera, so this round there is still no flashable post-capture grain candidate.
 
-本机已有 Sony 提供的内核源码包 `sony-linux-kernel.tar.gz`；可用于后续核对模块 ABI。官方来源为 [ILCE-7RM3／ILCE-7M3 源码发布页](https://oss.sony.net/Products/Linux/DI/ILCE-7RM3.html)。这不包含完整的专有 AV-CAM 实现，也不能代替当前运行版本的 ABI 核对。
+The Sony-provided kernel source package `sony-linux-kernel.tar.gz` is already on this machine; it can be used later to check the module ABI. The official source is the [ILCE-7RM3/ILCE-7M3 source release page](https://oss.sony.net/Products/Linux/DI/ILCE-7RM3.html). It does not contain the complete proprietary AV-CAM implementation, nor can it replace an ABI check against the currently running version.
 
-复现 DMM 状态机：
+Reproduce the DMM state machine:
 
 ```sh
 python3 research/dmm_exclusive_fixture.py --module "$A7M3_USR/kmod/dmm.ko"
 ```
 
-缓存表工具默认只构建。`--live` 才连接相机；同时传入 `--avcam` 和 `--kernel` 才启用上述固定代码片段与导入表的只读核对，未提供时只读符号名称。
+The cache table tool only builds by default. Only `--live` connects to the camera; passing both `--avcam` and `--kernel` enables the read-only check of the fixed code fragments and import table described above, and when they are not provided only the symbol names are read.
 
-## 内核模块与 JPEG 前回调（2026-11-14）
+## Kernel module and pre-JPEG callback (2026-11-14)
 
-已从本机 Sony GPL 源码准备模块构建环境。当前现代 GCC 构建增加了 GNU89 兼容参数和编译器属性兼容头；它们只解决构建问题。是否可加载，另用原厂模块和真机检查确认：
+A module build environment has been prepared from the local Sony GPL source. The current modern-GCC build adds GNU89 compatibility flags and a compiler-attribute compatibility header; these only solve build problems. Whether it can be loaded is confirmed separately with the stock module and real-camera checks:
 
-- 原厂 `liro.ko` 与自制模块的 `vermagic` 都为 `3.0.27_nl-rt106+ SMP preempt mod_unload ARMv7 `。
-- `struct module` 均为 316 字节，初始化／退出入口重定位位于 `0xbc`／`0x134`。
-- `research/kernel_probe.py` 的只读模块在真机加载、读取、正常卸载均返回 0。证据：`.lab/kernel-probe-runs/1794668802876910000/`。
+- The `vermagic` of both the stock `liro.ko` and the custom module is `3.0.27_nl-rt106+ SMP preempt mod_unload ARMv7 `.
+- `struct module` is 316 bytes in both, and the init/exit entry relocations are at `0xbc`/`0x134`.
+- The read-only module of `research/kernel_probe.py` returned 0 for load, read and normal unload on the real camera. Evidence: `.lab/kernel-probe-runs/1794668802876910000/`.
 
-随后实现 `research/kernel_probe/capture_probe.c` 与 `capture_bridge.S`。插入点为原厂 JPEG 阶段的标记调用 `0x6390619c`（AV-CAM 文件偏移 `0x34019c`），此时原厂已经获得上下文，尚未构造和提交 JPEG 编码请求。
+`research/kernel_probe/capture_probe.c` and `capture_bridge.S` were then implemented. The insertion point is the marker call `0x6390619c` in the stock JPEG stage (AV-CAM file offset `0x34019c`); at this point the stock code has already obtained the context and has not yet constructed and submitted the JPEG encode request.
 
-不能直接覆盖该阶段入口的前 8 字节：原厂入口是 4 字节入栈、2 字节栈调整，随后为 4 字节调用，8 字节覆盖会截断调用。当前临时探针只替换对齐的完整 4 字节标记调用，以专用 `UDF.W` 通过 Linux 原有异常回调跳转到 Thumb 桥接代码。桥接保留调用参数、栈和状态标志，记录后执行原厂标记函数并返回下一条原厂指令。
+The first 8 bytes of that stage's entry cannot be overwritten directly: the stock entry is a 4-byte push, a 2-byte stack adjustment, followed by a 4-byte call, and an 8-byte overwrite would truncate the call. The current temporary probe only replaces the aligned, complete 4-byte marker call, using a dedicated `UDF.W` to jump to Thumb bridge code via Linux's existing exception callback. The bridge preserves the call arguments, stack and status flags, records, then executes the stock marker function and returns to the next stock instruction.
 
-Linux 使用 ARM 模式，未启用 Thumb 内核模块重定位。桥接中的 ARM／Thumb 交互采用寄存器间接调用和绝对地址重定位，构建器拒绝此内核不支持的 Thumb 分支重定位。
+Linux uses ARM mode and Thumb kernel module relocations are not enabled. ARM/Thumb interworking in the bridge uses register-indirect calls and absolute-address relocations, and the builder rejects Thumb branch relocations that this kernel does not support.
 
-`research/jpeg_stage_fixture.py --kernel-callback` 在 QEMU 运行原厂阶段代码，触发实际 CPU 未定义指令异常并走同一桥接：29 次 JPEG 回调、48 个场景、2,056 项检查通过。夹具替换了异常派发器和底层图像服务，不是完整 Sony 内核、传感器或 JPEG 编码器。未插入回调的原阶段回归仍为 48 个场景、1,878 项检查通过。
+`research/jpeg_stage_fixture.py --kernel-callback` runs the stock stage code in QEMU, triggers an actual CPU undefined-instruction exception and goes through the same bridge: 29 JPEG callbacks, 48 scenarios and 2,056 checks pass. The fixture replaces the exception dispatcher and the underlying image service; it is not a complete Sony kernel, sensor or JPEG encoder. The regression of the original stage without the callback inserted still passes 48 scenarios and 1,878 checks.
 
-真机先运行同一候选模块的私有指令自检，确认原厂异常派发器能正确进入回调并返回，再正常卸载；之后才启用拍摄入口探针。证据包 `.lab/capture-kernel/1794669527502351000/` 同时保存三种操作的加载器散列、源码身份和原始结果。`arm` 成功时报告等待拍摄，**不等于拍摄回调已经命中**。
+On the real camera, the private-instruction self-test of the same candidate module was run first, confirming that the stock exception dispatcher correctly enters the callback and returns, and then it was unloaded normally; only after that was the capture entry probe armed. The evidence bundle `.lab/capture-kernel/1794669527502351000/` stores the loader hashes, source identity and raw results of all three operations. When `arm` succeeds it reports waiting for a capture, which **does not mean the capture callback has been hit**.
 
-临时探针只复制上下文中的 160 字节元数据，不获取 DMM 写锁、不触碰图像像素、不调用图像缓存同步、不修改持久固件。首次命中后只计数，不重复采样。`collect` 先恢复原厂调用并同步指令缓存，再读取记录。启用后的模块与异常回调固定保留至相机重启，避免延迟返回跳到已释放代码；因此不会强制卸载，也不会作为固件发布。
+The temporary probe only copies 160 bytes of metadata from the context; it does not acquire the DMM write lock, does not touch image pixels, does not call image cache sync, and does not modify persistent firmware. After the first hit it only counts and does not sample again. `collect` first restores the stock call and syncs the instruction cache, then reads the record. Once armed, the module and exception callback stay pinned until the camera restarts, to avoid a delayed return jumping into freed code; so it is not force-unloaded, nor will it be released as firmware.
 
-操作顺序：
+Order of operations:
 
 ```sh
 python3 research/jpeg_stage_fixture.py --avcam "$A7M3_AVCAM" \
@@ -154,279 +154,279 @@ python3 research/jpeg_stage_fixture.py --avcam "$A7M3_AVCAM" \
 python3 research/capture_kernel_probe.py build --avcam "$A7M3_AVCAM" \
   --kernel "$A7M3_KERNEL" --liro "$A7M3_USR/kmod/liro.ko" \
   --kernel-source .lab/kernel-source/linux
-# 后续命令的目录必须使用 build 输出的同一个 BUNDLE。
+# The directory for the following commands must be the same BUNDLE output by build.
 python3 research/capture_kernel_probe.py selftest --bundle "$A7M3_PROBE_BUNDLE"
 python3 research/capture_kernel_probe.py arm --bundle "$A7M3_PROBE_BUNDLE"
-# 保持开机，拔 USB 拍 JPEG，再接回并分配给 UTM。
+# Keep the camera on, unplug USB and shoot a JPEG, then reconnect and assign it to UTM.
 python3 research/capture_kernel_probe.py collect --bundle "$A7M3_PROBE_BUNDLE"
 ```
 
-若 Mac 能看到相机而 UTM 检查失败，应先列出 guest 的实际 USB 节点。此次出现过同一设备在 `1-1` 和 `1-2` 重复枚举；这不是“没连接”，不能绕过唯一设备检查。撤掉 UTM CLI 的重复重定向后，唯一设备检查恢复。不要因这种情况先重启相机，重启会丢失临时记录。
+If the Mac can see the camera but the UTM check fails, first list the guest's actual USB nodes. This time the same device was enumerated twice, at `1-1` and `1-2`; this is not "not connected", and the unique-device check must not be bypassed. After the duplicate redirection from the UTM CLI was removed, the unique-device check recovered. Do not restart the camera first because of this situation; a restart loses the temporary record.
 
-### 首次实际拍摄结果：未命中该阶段
+### First actual capture result: this stage was not hit
 
-用户完成一次 JPEG（L）拍摄与回放后，最终回读 `.lab/capture-kernel/1794669527502351000/collect-1794670566085464000.bin`：入口命中为 **0**，恢复原厂调用标志为 **1**。因此该次普通拍摄没有经过这个插入点，不能把静态控制流或私有回调自检当成真实编码接通。没有在该轮处理像素或刷固件。
+After the user completed one JPEG (L) capture and playback, the final readback `.lab/capture-kernel/1794669527502351000/collect-1794670566085464000.bin`: entry hits are **0**, and the restore-stock-call flag is **1**. So that ordinary capture did not pass through this insertion point, and static control flow or the private callback self-test cannot be treated as a real encode hookup. No pixels were processed and no firmware was flashed in that round.
 
-回读时修复了两项工具问题：
+Two tool problems were fixed during readback:
 
-- UTM 维护模式切换后曾保留旧 USB 节点；只保留最新重新枚举的设备，并按已观察到的路径、VID/PID 和设备号核对后移除旧 guest 节点。仅断开 UTM CLI 的新节点反而会留下旧连接并返回管道错误，不能把“唯一设备”本身当成通信正常。
-- ARM `O_DIRECTORY` 是八进制 `040000`（`0x4000`）。初版读取器误用 `0x10000`，即 ARM `O_DIRECT`，打开已存在的 sysfs 目录返回 `-EINVAL`。这不是模块不存在。只读状态检查看到运行时间 `5016.64` 秒、入口仍为专用 `UDF.W`，排除了此前“模块丢失”的误判。随后仅修复用户态读取器，保留原内核模块和记录，并成功读取及停用。修复前后的加载器散列都记录在 `collector_repair`。
+- After the UTM maintenance mode switch, the old USB node was once retained; only the most recently re-enumerated device is kept, and the old guest node is removed after checking against the observed path, VID/PID and device number. Disconnecting only the new node from the UTM CLI instead leaves the old connection and returns a pipe error; a "unique device" in itself cannot be taken to mean communication is working.
+- ARM `O_DIRECTORY` is octal `040000` (`0x4000`). The initial reader mistakenly used `0x10000`, which is ARM `O_DIRECT`, and opening an existing sysfs directory returned `-EINVAL`. This does not mean the module is absent. A read-only status check saw an uptime of `5016.64` seconds and the entry still being the dedicated `UDF.W`, ruling out the earlier misjudgment of "module lost". After that only the user-space reader was fixed, the original kernel module and record were kept, and reading and disarming succeeded. The loader hashes before and after the fix are both recorded in `collector_repair`.
 
-### 四路编码候选探针
+### Four-route encode candidate probe
 
-使用不同模块名 `a7capmulti` 和不同专用指令值，避免与前一个已停用但仍驻留的探针冲突。四个插入点都是已核对的完整、对齐的原厂 Thumb `BL`：
+A different module name `a7capmulti` and a different dedicated instruction value are used, to avoid conflict with the previous probe that has been disarmed but is still resident. All four insertion points are verified complete, aligned stock Thumb `BL` instructions:
 
-| AV-CAM 文件偏移 | 原厂目标偏移 | 静态依据 |
+| AV-CAM file offset | Stock target offset | Static basis |
 |---|---|---|
-| `0x33588c` | `0x354894` | `CaptureEncode_Selector` 已选择的编码分支 |
-| `0x11adf0` | `0x1180b8` | `ExecJpegEncode` 提交包装 |
-| `0x4e70e0` | `0x7c248c` | `ScalarInfraSequenceJpegStage` 编码参数构造 |
-| `0x45ce58` | `0x7bde2e` | `ddl_saJpegCalcStart` 请求发送 |
+| `0x33588c` | `0x354894` | The encode branch already selected by `CaptureEncode_Selector` |
+| `0x11adf0` | `0x1180b8` | `ExecJpegEncode` submission wrapper |
+| `0x4e70e0` | `0x7c248c` | `ScalarInfraSequenceJpegStage` encode parameter construction |
+| `0x45ce58` | `0x7bde2e` | `ddl_saJpegCalcStart` request send |
 
-每路只保存首次调用的寄存器与最多 160 字节有界数据，之后只计数。实际拍摄命中结果见下表；命中本身不证明独占像素写入权限。
+Each route only saves the registers of the first call and at most 160 bytes of bounded data, and afterwards only counts. The actual capture hit results are in the table below; a hit in itself does not prove exclusive pixel write permission.
 
-`research/capture_multi_test.py` 验证四处原厂调用指令边界，并在 QEMU 触发真实 CPU 异常、执行新桥接与模拟原厂目标。128 次调用、1,540 项检查通过；测试覆盖参数、栈对齐、返回与调用次数，不执行原厂编码器。证据 `.lab/capture-multi-test/`。
+`research/capture_multi_test.py` verifies the instruction boundaries of the four stock calls, and in QEMU triggers a real CPU exception, executing the new bridge and a simulated stock target. 128 calls and 1,540 checks pass; the test covers arguments, stack alignment, return and call counts, and does not execute the stock encoder. Evidence `.lab/capture-multi-test/`.
 
-四路模块证据包：`.lab/capture-kernel/1794671218021936000/`。真机私有回调自检与正常卸载均返回 0，随后实际拍摄回读确认命中。构建命令在上述 `build` 后增加 `--route multi`；随后仍使用同一包执行 `selftest → arm → 拍摄 → collect`。
+Four-route module evidence bundle: `.lab/capture-kernel/1794671218021936000/`. The real-camera private callback self-test and normal unload both returned 0, and the subsequent actual capture readback confirmed hits. The build command adds `--route multi` after the `build` above; after that the same bundle is still used to run `selftest → arm → capture → collect`.
 
-### 普通 JPEG 拍摄：四路真实命中
+### Ordinary JPEG capture: real hits on all four routes
 
-用户保持开机拍摄 JPEG（L）并回放后，回读
-`.lab/capture-kernel/1794671218021936000/collect-1794671473435842000.bin`，总计 771 次回调，四处原厂调用全部恢复。
+After the user shot a JPEG (L) with the camera kept on and played it back, readback of
+`.lab/capture-kernel/1794671218021936000/collect-1794671473435842000.bin` shows 771 callbacks in total, with all four stock calls restored.
 
-| 入口 | 次数 | 首次记录 |
+| Entry | Count | First record |
 |---|---:|---|
-| CaptureEncode 选择器 | 1 | 分支 `0x12`，上下文包含 6000 × 4000 几何字段 |
-| ExecJpegEncode 包装 | 125 | 参数包含 `0x30000000` 格式字段、64 与 4000 几何字段；首个源缓冲区描述未提供直接地址 |
-| ScalarJpeg 阶段 | 256 | 首次记录包含 640 × 424，不能当作全尺寸照片 |
-| SAJPEG 请求提交 | 389 | 24 字节底层请求，包含完成回调，不是完整像素描述 |
+| CaptureEncode selector | 1 | Branch `0x12`; the context contains 6000 × 4000 geometry fields |
+| ExecJpegEncode wrapper | 125 | Arguments contain a `0x30000000` format field and geometry fields 64 and 4000; the first source buffer description provides no direct address |
+| ScalarJpeg stage | 256 | The first record contains 640 × 424 and cannot be taken as the full-size photo |
+| SAJPEG request submission | 389 | A 24-byte low-level request containing a completion callback; not a complete pixel description |
 
-计数覆盖拔线、拍摄、回放和接线期间；不能把所有命中都认定为全尺寸照片编码。每路首次采样可能来自预览或辅助图像。
+The counts cover the period of unplugging, shooting, playback and reconnecting; not all hits can be identified as full-size photo encoding. The first sample on each route may come from a preview or an auxiliary image.
 
-随后仅对已记录的稳定对象地址做 1,728 字节有界元数据读取，证据
-`.lab/capture-metadata/1794671739562836000/`。没有读取上次调用已经失效的栈参数，也没有读取图像像素。
-原厂分发表的 `0x12` 项实际目标为 `0x63d345a7`，继续依据上下文 `+0x23` 选择子流程。
-编码对象保存的几何为 6000 × 4000，原厂 `ExecJpegEncode` 的代码根据条带描述构造提交参数；必须在调用内取得完整参数，不能凭拍摄结束后的对象状态猜测源图像。
+After that, a bounded 1,728-byte metadata read was made only of the recorded stable object addresses, evidence
+`.lab/capture-metadata/1794671739562836000/`. The stack arguments of the previous call, which were already invalid, were not read, nor were image pixels.
+The actual target of entry `0x12` of the stock dispatch table is `0x63d345a7`, which goes on to select a sub-flow based on context `+0x23`.
+The geometry stored in the encode object is 6000 × 4000, and the stock `ExecJpegEncode` code constructs the submission parameters from the strip description; the complete parameters must be obtained within the call, and the source image cannot be guessed from the object state after the capture ends.
 
-### 完整输入元数据记录器
+### Complete input metadata recorder
 
-`--route detail` 使用独立模块 `a7capdetail`、独立专用指令 `0xa76`，保持四处原厂调用的桥接方式。
-只在 ExecJpeg 包装入口保存首个和最近一次输入：240 字节编码参数、输入对象、关联节点、几何描述。通过 `probe_kernel_read` 读取有界元数据，每段单独记录状态；不会解引用其中的图像物理地址。
+`--route detail` uses a separate module `a7capdetail` and a separate dedicated instruction `0xa76`, keeping the bridging method of the four stock calls.
+Only at the ExecJpeg wrapper entry does it save the first and the most recent input: 240 bytes of encode parameters, the input object, the associated node, and the geometry description. Bounded metadata is read via `probe_kernel_read`, with the status of each segment recorded separately; the image physical addresses in it are not dereferenced.
 
-- `research/capture_detail_test.py`：主机 ASan/UBSan，384 个正常／失败场景，4,160 项检查，覆盖输出边界和失效指针链。
-- `research/capture_multi_test.py --detail --avcam ...`：128 次真实 CPU 异常／桥接调用，1,540 项检查；原厂编码器仍为模拟目标。
-- `collect` 恢复原厂指令；启用后的临时模块保留至重启，不强制卸载。
+- `research/capture_detail_test.py`: host ASan/UBSan, 384 normal/failure scenarios, 4,160 checks, covering output bounds and invalid pointer chains.
+- `research/capture_multi_test.py --detail --avcam ...`: 128 real CPU exception/bridge calls, 1,540 checks; the stock encoder is still a simulated target.
+- `collect` restores the stock instructions; once armed, the temporary module is kept until restart and is not force-unloaded.
 
-这些检查只验证记录机制。颗粒接入仍需要证明实际源像素格式、所有权和缓存同步；持久固件仍为已验收 r14。
+These checks only verify the recording mechanism. Grain integration still needs proof of the actual source pixel format, ownership and cache sync; the persistent firmware is still the accepted r14.
 
-完整元数据候选包 `.lab/capture-kernel/1794672124336963000/` 已完成真机私有异常自检（加载和正常卸载均为 0），随后启用成功。随后用户完成拍摄，回读结果见下一节；未修改像素或持久固件。
+The complete-metadata candidate bundle `.lab/capture-kernel/1794672124336963000/` completed the real-camera private exception self-test (load and normal unload both 0), and was then armed successfully. The user then completed a capture; the readback result is in the next section; no pixels or persistent firmware were modified.
 
 
-### 完整输入实测：当前编码包装没有源像素地址（2026-11-15）
+### Complete input measurement: the current encode wrapper has no source pixel address (2026-11-15)
 
-`.lab/capture-kernel/1794672124336963000/collect-1794672285668343000.bin` 回读成功。
-总计 462 次回调；JPEG 包装 125 次，首个序号 1、末个序号 125，五段元数据读取全部成功，快照完整。四处原厂调用已恢复。
+Readback of `.lab/capture-kernel/1794672124336963000/collect-1794672285668343000.bin` succeeded.
+462 callbacks in total; 125 for the JPEG wrapper, first sequence number 1 and last sequence number 125, all five metadata segment reads succeeded, and the snapshot is complete. The four stock calls have been restored.
 
-`research/capture_detail_decode.py` 同时核对原厂调用和关键指令，并生成包内 `decoded.json`：
+`research/capture_detail_decode.py` checks the stock calls and key instructions at the same time, and generates `decoded.json` inside the bundle:
 
-| 字段 | 首块 | 末块 |
+| Field | First block | Last block |
 |---|---:|---:|
-| 输入范围数量 | 0 | 0 |
-| 输入模式 | 3 | 3 |
-| 几何字段 | 64 × 4000 | 32 × 4000 |
-| 成片尺寸字段 | 6000 × 4000 | 6000 × 4000 |
-| 输出范围 | `0x1d000000` / 12 MiB | 同左 |
+| Number of input ranges | 0 | 0 |
+| Input mode | 3 | 3 |
+| Geometry fields | 64 × 4000 | 32 × 4000 |
+| Output photo size fields | 6000 × 4000 | 6000 × 4000 |
+| Output range | `0x1d000000` / 12 MiB | same as left |
 
-原厂源范围检查器 `0x45e504` 遇模式 3 直接返回，不检查普通内存范围。这和现场的零源范围一致，说明现有包装没有提供可由 CPU 原地处理的像素跨度。输出范围属于编码目标，不能拿它当未压缩 YUV 加颗粒。没有凭该地址读写像素。
+The stock source range checker `0x45e504` returns immediately on mode 3 without checking ordinary memory ranges. This is consistent with the zero source ranges seen in the field, and shows that the existing wrapper does not provide a pixel span the CPU can process in place. The output range belongs to the encode destination and cannot be treated as uncompressed YUV to add grain to. No pixels were read or written on the strength of that address.
 
-原厂日志将调用者识别为 `ModuleOnePassCcnrEncode.cpp`。上游 `ExecVfxStart` 先构造 VFX 配置，再经过转换器 `0x134bb0`，最终调用驱动 `0x484bb8`。下一次只读记录选择这些真实交接位置，分别保留转换前后配置，同时记录同次拍摄的编码对象源描述。
+The stock log identifies the caller as `ModuleOnePassCcnrEncode.cpp`. Upstream, `ExecVfxStart` first constructs the VFX configuration, then goes through the converter `0x134bb0`, and finally calls the driver `0x484bb8`. The next read-only recording selects these real handoff locations, keeping the configuration before and after conversion separately, while also recording the encode object source description of the same capture.
 
-新的 `--route vfx` 使用独立 `a7capvfx` 模块、专用指令 `0xa77`：
+The new `--route vfx` uses a separate `a7capvfx` module and dedicated instruction `0xa77`:
 
-| 插入点（文件偏移） | 原厂调用目标 | 用途 |
+| Insertion point (file offset) | Stock call target | Purpose |
 |---|---|---|
-| `0x11b098` | `0x11a680` | 关联本次 Capture 对象、VFX 包装和配置地址 |
-| `0x134ccc` | `0x134bb0` | 转换前的 444 字节配置 |
-| `0x134c3c` | `0x484bb8` | 驱动提交前的 432 字节配置 |
-| `0x11b344` | `0x11ac9c` | 同次编码对象的 400 字节源描述 |
+| `0x11b098` | `0x11a680` | Associates this Capture object, the VFX wrapper and the configuration address |
+| `0x134ccc` | `0x134bb0` | The 444-byte configuration before conversion |
+| `0x134c3c` | `0x484bb8` | The 432-byte configuration before driver submission |
+| `0x11b344` | `0x11ac9c` | The 400-byte source description of the same capture's encode object |
 
-VFX 采样按已观察到的拍摄对象与该对象提供的包装／配置指针匹配，避免把普通预览的 VFX 请求混入。只读元数据，不解引用配置中的图像地址，不调用图像缓存操作。QEMU 验证四处原厂指令及异常桥接，128 次调用、1,540 项检查通过（原厂目标由夹具模拟）。
+VFX samples are matched by the observed capture object and the wrapper/configuration pointers that object provides, to avoid mixing in VFX requests from ordinary preview. Only metadata is read; image addresses in the configuration are not dereferenced, and no image cache operations are called. QEMU verifies the four stock instructions and the exception bridge; 128 calls and 1,540 checks pass (the stock targets are simulated by the fixture).
 
-构建包：`.lab/capture-kernel/1794672689931804000/`。仍不是可刷入的颗粒固件。
+Build bundle: `.lab/capture-kernel/1794672689931804000/`. It is still not a flashable grain firmware.
 
-VFX 候选已在真机完成同包自检（加载、正常卸载均为 0），随后 `arm` 成功：
-`selftest-1794672742219831000.bin`、`arm-1794672787623281000.bin`。
-当前仅启用临时元数据记录，等待用户拍摄后回读；没有把私有异常自检当成 VFX 拍摄命中。此前的四路、完整参数和 VFX 三种桥接离线测试均已通过。
+The VFX candidate has completed the same-bundle self-test on the real camera (load and normal unload both 0), and `arm` then succeeded:
+`selftest-1794672742219831000.bin`, `arm-1794672787623281000.bin`.
+Currently only the temporary metadata recording is armed, waiting for readback after the user shoots; the private exception self-test has not been treated as a VFX capture hit. The earlier offline tests of the three bridges (four-route, complete parameters and VFX) have all passed.
 
 
-### VFX 实拍与源对象生命周期（2026-11-15）
+### VFX real shot and source object lifetime (2026-11-15)
 
-VFX 包回读 `collect-1794672994668788000.bin` 成功：四处累计命中 503 次，分别 126、126、125、126。转换前配置、驱动配置和编码对象三份快照全部完成，读取状态均为 0，四处原厂调用已恢复。
+Readback of the VFX bundle `collect-1794672994668788000.bin` succeeded: the four sites were hit 503 times cumulatively, 126, 126, 125 and 126 respectively. The three snapshots (pre-conversion configuration, driver configuration and encode object) all completed, the read statuses are all 0, and the four stock calls have been restored.
 
-首份 VFX 配置启用了槽位 0 与 3，类型字段为 `0x10000`，格式值分别 4、5，两处描述中的地址字段都为 0；几何字段为 40 × 4000。转换后的驱动描述仍没有普通内存地址。不能把通道编号或描述里的宽度当作像素指针。
+The first VFX configuration enables slots 0 and 3, the type field is `0x10000`, the format values are 4 and 5 respectively, and the address fields in both descriptions are 0; the geometry fields are 40 × 4000. The converted driver description still has no ordinary memory address. A channel number or a width in a description cannot be treated as a pixel pointer.
 
-同次编码对象 `0x641b6f10` 的 `+0xbc` 描述记录了一个范围：物理地址 `0x1a000000`、容量 `0x03000000`；几何字段包含 6000 × 4000、6080 × 4000。它是新的源图像候选，但像素格式、所属处理阶段和写入权尚未验证。
+The `+0xbc` description of the same capture's encode object `0x641b6f10` records one range: physical address `0x1a000000`, capacity `0x03000000`; the geometry fields contain 6000 × 4000 and 6080 × 4000. It is a new source image candidate, but the pixel format, the processing stage it belongs to and write permission have not yet been verified.
 
-随后尝试拍后只读抽样，守卫在读取任何源图像字节前拒绝：
+A post-capture read-only sampling was then attempted; the guard refused before reading any source image bytes:
 
-- `.lab/capture-source/1794673169909556000/`：初版将范围计数字节上方的 24 位也作为身份比较。原厂转换器只读取单字节范围数量，因此修正了这项不恰当检查。
-- `.lab/capture-source/1794673229810481000/`：修正版仍失败，当前源描述为 `0, 0, 0x14300000`，几何字段也为零。这次保留了实际观测值，未扩大范围或放松地址／容量／几何要求。
-- `.lab/kernel-probe-runs/1794673451126936000/`：通过临时只读内核模块读取同一对象，得到相同的已变化描述，排除了仅凭用户态物理内存视图误判。模块加载、报告读取、正常卸载均成功；抽样状态 `-2`、行数 0，没有读取源像素。
+- `.lab/capture-source/1794673169909556000/`: the initial version also compared the 24 bits above the range count byte as identity. The stock converter only reads a single-byte range count, so this inappropriate check was corrected.
+- `.lab/capture-source/1794673229810481000/`: the corrected version still failed; the current source description is `0, 0, 0x14300000`, and the geometry fields are also zero. The actual observed values were kept this time, without widening the range or relaxing the address/capacity/geometry requirements.
+- `.lab/kernel-probe-runs/1794673451126936000/`: reading the same object through a temporary read-only kernel module gave the same already-changed description, ruling out a misjudgment based only on the user-space view of physical memory. Module load, report read and normal unload all succeeded; sampling status `-2`, 0 rows, and no source pixels were read.
 
-因此不能在用户接回 USB 后依赖这份源描述。下一版把一次性有界抽样放在编码调用内，趁本次源描述仍有效，复制到模块自己的缓冲区；用户接线后读取的是副本。
+So this source description cannot be relied on after the user reconnects USB. The next version places a one-time bounded sample inside the encode call, while this capture's source description is still valid, copying into the module's own buffer; what is read after the user reconnects is the copy.
 
-### 调用内只读像素抽样器
+### In-call read-only pixel sampler
 
-新候选 `.lab/capture-kernel/1794673632496933000/`，路由 `--route frame`，模块名 `a7capframe`，专用指令 `0xa78`。只启用 `0x11b344` 这一处完整原厂调用，其余桥接仅用于离线回归。待处理对象必须是本次已观察到的编码对象，并严格匹配范围数量、地址、容量和几何字段。
+New candidate `.lab/capture-kernel/1794673632496933000/`, route `--route frame`, module name `a7capframe`, dedicated instruction `0xa78`. Only the one complete stock call at `0x11b344` is armed; the other bridges are used only for offline regression. The object to be processed must be the encode object observed for this capture, and must strictly match the range count, address, capacity and geometry fields.
 
-首次命中读取 64 条诊断字节行，每行读取 12,160 字节，每 32 字节保留前 4 字节，保存 97,280 字节副本。行号为 `0, 1, 128, 129, …, 3968, 3969`。这个采样布局是用来区分像素排列的**假设**，不是已经确认的 YUV 跨度；没有把它传给颗粒算法。
+The first hit reads 64 diagnostic byte rows, reading 12,160 bytes per row and keeping the first 4 bytes of every 32 bytes, saving a 97,280-byte copy. The row numbers are `0, 1, 128, 129, …, 3968, 3969`. This sampling layout is a **hypothesis** used to distinguish pixel layouts, not an already confirmed YUV stride; it was not passed to the grain algorithm.
 
-- 使用原厂 `arch_phys_to_va` 转换固定已观察 DRAM 范围，用 `probe_kernel_read` 读取；不创建新的缓存别名，不执行图像缓存失效或写回。
-- 读取工作限制在固定 64 次、约 760 KiB 源读取和一秒期限内；读取前后核对源描述。
-- 只写自有副本；不获取写租约、不改源图像、不安装持久固件。
-- 通过只读二进制 sysfs 属性回读副本。`collect` 先恢复原厂调用，再用 `research/capture_source_fetch.py --bundle ...` 读取成功且完整的副本；启用过的模块保留到重启，不强制卸载。
-- QEMU 异常／桥接回归通过 128 次调用、1,540 项检查；真实编码和实际采样仍需要用户拍摄验证。
+- The stock `arch_phys_to_va` is used to convert the fixed observed DRAM range, which is read with `probe_kernel_read`; no new cache alias is created, and no image cache invalidation or write-back is performed.
+- The read work is limited to a fixed 64 reads, about 760 KiB of source reads and a one-second deadline; the source description is checked before and after reading.
+- Only its own copy is written; no write lease is acquired, the source image is not changed, and no persistent firmware is installed.
+- The copy is read back through a read-only binary sysfs attribute. `collect` first restores the stock call, then `research/capture_source_fetch.py --bundle ...` reads the successful and complete copy; a module that has been armed is kept until restart and is not force-unloaded.
+- The QEMU exception/bridge regression passes 128 calls and 1,540 checks; real encoding and actual sampling still need verification by a user capture.
 
-真机同包自检加载、正常卸载均为 0（`selftest-1794673688877457000.bin`），随后启用成功（`arm-1794673740580051000.bin`）。当前等待用户拍摄。相机持久固件仍为 r14，颗粒仍未接通、未刷入。
+The same-bundle self-test on the real camera returned 0 for load and normal unload (`selftest-1794673688877457000.bin`), and arming then succeeded (`arm-1794673740580051000.bin`). Currently waiting for the user to shoot. The camera's persistent firmware is still r14; grain is still not hooked up and not flashed.
 
-### 调用内像素回读与更早的交接点（2026-11-15）
+### In-call pixel readback and an earlier handoff point (2026-11-15)
 
-上述等待已结束。`collect-1794673883920159000.bin` 回读成功，命中 125 次；一次性采样状态 0、64 行完整，原厂调用已恢复。通过临时用户态文件复制器从只读 sysfs 属性取回 97,280 字节副本；复制器和中转文件已清理。`Factory.contents` 不能直接读取该二进制 sysfs 属性，第一次直接读取失败没有丢失副本。模块已停用，保留至相机重启。
+The wait above has ended. Readback of `collect-1794673883920159000.bin` succeeded, with 125 hits; the one-time sampling status is 0, the 64 rows are complete, and the stock call has been restored. The 97,280-byte copy was retrieved from the read-only sysfs attribute through a temporary user-space file copier; the copier and the intermediate file have been cleaned up. `Factory.contents` cannot read this binary sysfs attribute directly; the failure of the first direct read did not lose the copy. The module has been disarmed and is kept until the camera restarts.
 
-`research/capture_source_preview.py` 对同一副本生成八种排列假设。UYVY 解码出现自然颜色的蓝盖盒子、右侧摆件和桌面；其他字节排列和 16 位 Bayer 假设不吻合。这支持该源是 8 位 UYVY，但尚未证明色彩矩阵、量化范围和写入权。预览是稀疏抽样插值图，没有应用颗粒。
+`research/capture_source_preview.py` generates eight layout hypotheses for the same copy. The UYVY decode shows a blue-lidded box, an ornament on the right and a desktop in natural colors; the other byte layouts and the 16-bit Bayer hypothesis do not fit. This supports the source being 8-bit UYVY, but the color matrix, quantization range and write permission have not yet been proven. The preview is an interpolated image from sparse samples, with no grain applied.
 
-原厂 YC 元数据位于对象 `+0x7c`，其中单位句柄在 `+0x84`；记录尺寸 6000 × 4000、画布 6080 × 4000、有效区域起点 x=80。`ExecTanzRcDistCalc` 使用对象 `+0xbc` 范围以及上述画布、有效区域和目标偏移，支持每行 12,160 字节的判断。左侧 80 像素属于有效区域外，不应加颗粒。句柄随拍摄变化，不能硬编码上一张的句柄。
+The stock YC metadata is at object `+0x7c`, with the unit handle at `+0x84`; it records size 6000 × 4000, canvas 6080 × 4000, and an effective area origin of x=80. `ExecTanzRcDistCalc` uses the object `+0xbc` range together with the above canvas, effective area and destination offset, supporting the judgment of 12,160 bytes per row. The 80 pixels on the left are outside the effective area and should not receive grain. The handle changes with each capture; the previous shot's handle cannot be hard-coded.
 
-当前 `0x11b344` 抽样点已在分块流水线内，不能据此把整帧原地改写：较早条带可能已被消费。进一步确认父流程 `0x11c458` 在重置阶段状态后，于 `0x11c4e8` 调用 `0x6b6032`（设置条带数量），随后才在 `0x11c524` 调用 `StartTanzaku`（`0x11b4ac`）。
+The current `0x11b344` sampling point is already inside the chunked pipeline, so the whole frame cannot be rewritten in place on that basis: earlier strips may already have been consumed. It was further confirmed that the parent flow `0x11c458`, after resetting the stage state, calls `0x6b6032` (set strip count) at `0x11c4e8`, and only afterwards calls `StartTanzaku` (`0x11b4ac`) at `0x11c524`.
 
-新增 `--route early` 仅在 `0x11c4e8` 记录对象、阶段状态和 DMM 单位记录；不读取像素、不请求锁、不操作缓存。DMM 原厂 Open 函数字节与固定模块匹配后，从已验证的重定位常量取得记录根地址。使用本次句柄索引和代数核对，记录共享引用、rendezvous、状态、范围以及读取前后的稳定性。即使记录稳定或引用为零，也不能单凭它宣称获得 DMA 排他写入权。
+The new `--route early` only records the object, stage state and DMM unit record at `0x11c4e8`; it does not read pixels, request a lock or operate the cache. After the bytes of the stock DMM Open function match the fixed module, the record root address is obtained from the verified relocation constant. Using this capture's handle index and generation for checking, it records shared references, rendezvous, state, range, and stability before and after the read. Even if the record is stable or the references are zero, that alone cannot be used to claim exclusive DMA write permission has been obtained.
 
-相机持久模块仍为已验收 r14。颗粒的真实帧写入、缓存同步、完整成片和性能尚未验证，不发布颗粒固件。
+The camera's persistent module is still the accepted r14. Grain's real frame write, cache sync, complete output photo and performance have not yet been verified, and no grain firmware is released.
 
-早期入口候选 `.lab/capture-kernel/1794674659591171000/` 已通过 QEMU 的 128 次桥接调用／1,540 项检查，以及 ASan/UBSan 下的 12 个采样器边界案例。真机同包自检 `selftest-1794674711979710000.bin` 加载、正常卸载均成功，固定 DMM 代码匹配，记录根地址 `0x5f169e18`。`arm-1794674792808828000.bin` 随后启用成功；相机尚未触发这一入口，已请用户再拍一张 JPEG（L）。此处 0 命中、空字段属于等待实拍，不能解读为空闲资源或已取得写入权。
+The early-entry candidate `.lab/capture-kernel/1794674659591171000/` has passed QEMU's 128 bridge calls/1,540 checks, as well as 12 sampler boundary cases under ASan/UBSan. The same-bundle self-test on the real camera, `selftest-1794674711979710000.bin`, succeeded for both load and normal unload; the fixed DMM code matches, and the record root address is `0x5f169e18`. `arm-1794674792808828000.bin` then armed successfully; the camera has not yet triggered this entry, and the user has been asked to shoot another JPEG (L). Here 0 hits and empty fields mean waiting for a real shot, and cannot be interpreted as an idle resource or as write permission having been obtained.
 
-### 编码前状态回读与占用测试候选（2026-11-15）
+### Pre-encode state readback and lease test candidate (2026-11-15)
 
-早期记录已取回：`collect-1794708270654360000.bin`。入口命中一次、快照状态完成、状态码 0，原厂调用恢复成功。本次单位句柄 `0x7620`、单位记录 `0x5f197328`，代数 29；共享引用 0、rendezvous 0、单位状态 1（可用）、范围数 1，物理范围仍为 `0x1a000000` / `0x03000000`。记录前后保持一致，六组分块阶段字段为零。这支持该点早于当前分块流水线消费，但本身不是写租约。
+The early record has been retrieved: `collect-1794708270654360000.bin`. The entry was hit once, the snapshot status is complete, the status code is 0, and the stock call was restored successfully. This capture's unit handle is `0x7620`, the unit record `0x5f197328`, generation 29; shared references 0, rendezvous 0, unit state 1 (available), range count 1, and the physical range is still `0x1a000000` / `0x03000000`. The record stayed consistent before and after, and the six groups of chunked-stage fields are zero. This supports this point being earlier than consumption by the current chunked pipeline, but it is not in itself a write lease.
 
-回读前发现 UTM 已停止。重新启动后通过现有 CLI 连接 ILCE-7M3，并用已有离线 APK 恢复内存中的 Python/USB 依赖，再回读成功；未要求用户重拍、未重启相机。
+Before the readback, UTM was found to have stopped. After restarting it, ILCE-7M3 was connected through the existing CLI, the in-memory Python/USB dependencies were restored with the existing offline APK, and the readback then succeeded; the user was not asked to reshoot and the camera was not restarted.
 
-新增 `--route lease` 是一次性临时排他占用测试，仍不读写像素、不清理或写回图像缓存。固定 Open、Close、句柄解析器字节并校验 Close 的原厂重定位后，尝试取得原厂 DMM 自旋锁（不等待）；在同一短临界区内执行 `Open(handle,4)` 和成功后的对应 Close，比较释放前后记录完全一致。锁忙、原子／中断上下文、活动阶段、描述不匹配均跳过。没有调用 Open 成功，就不得 Close；没有关闭别人已有的引用。临界区只含元数据和原厂记账操作，不分配、不睡眠、不处理像素。
+The new `--route lease` is a one-time temporary exclusive lease test; it still does not read or write pixels, and does not clean or write back the image cache. After pinning the Open, Close and handle-resolver bytes and verifying Close's stock relocations, it tries to take the stock DMM spinlock (without waiting); within the same short critical section it executes `Open(handle,4)` and, on success, the corresponding Close, and compares that the record before and after release is exactly identical. A busy lock, atomic/interrupt context, an active stage, or a description mismatch are all skipped. Without a successful Open call, Close must not be called; references already held by others are not closed. The critical section contains only metadata and stock bookkeeping operations; it does not allocate, sleep or process pixels.
 
-原厂 `s_lock` 为 8 字节（含 `CONFIG_GENERIC_LOCKBREAK`），不能假定为 4 字节。试锁期间保存／关闭本 CPU 中断，退出后恢复；不强制取得忙锁。另调用原厂只读 `arch_phys_to_cachetype2` 判断这段源图像是否缓存，尚不执行像素缓存同步。
+The stock `s_lock` is 8 bytes (including `CONFIG_GENERIC_LOCKBREAK`) and cannot be assumed to be 4 bytes. During the trylock, this CPU's interrupts are saved/disabled and restored on exit; a busy lock is not forcibly taken. In addition the stock read-only `arch_phys_to_cachetype2` is called to determine whether this source image region is cached; pixel cache sync is not yet performed.
 
-最终占用测试包 `.lab/capture-kernel/1794708647031104000/`，临时模块 `a7caplease`、专用指令 `0xa7a`。离线桥接 128 次调用／1,540 项检查通过；新的 `research/capture_lease_test.py` 在 QEMU 私有记录上执行原厂 Open/Close，32 项检查通过，锁和缓存类型在夹具中模拟，不代表真机占用成功。测试证据副本和哈希已绑定该候选，源码逐项匹配。
+The final lease test bundle is `.lab/capture-kernel/1794708647031104000/`, temporary module `a7caplease`, dedicated instruction `0xa7a`. The offline bridge passes 128 calls/1,540 checks; the new `research/capture_lease_test.py` executes the stock Open/Close on a private record in QEMU and passes 32 checks; the lock and cache type are simulated in the fixture, which does not represent a successful lease on the real camera. Copies and hashes of the test evidence are bound to this candidate, and the source matches item by item.
 
-真机自检 `selftest-1794708688649982000.bin` 加载、正常卸载均为 0；`arm-1794708715725939000.bin` 启用成功，等待下一张实拍。原厂锁地址、Open/Close 和句柄解析器检查通过，但此时 `attempted=false`，尚未实际取得图像占用。没有修改图像像素，持久固件仍为 r14。
+The real-camera self-test `selftest-1794708688649982000.bin` returned 0 for both load and normal unload; `arm-1794708715725939000.bin` armed successfully, waiting for the next real shot. The stock lock address, Open/Close and handle-resolver checks passed, but at this point `attempted=false`, and an image lease has not yet actually been obtained. No image pixels were modified, and the persistent firmware is still r14.
 
-### 排他占用通过；中央小区域颗粒候选（2026-11-15）
+### Exclusive lease passed; central small-region grain candidate (2026-11-15)
 
-用户反馈拍摄、回放正常。`collect-1794709055945598000.bin` 回读完成并恢复原厂调用：入口命中一次，句柄 `0x3468`，Open 和 Close 都返回 0，返回一个正确范围，持有时引用为 1／排他状态为 3，释放后前 32 字节记录与取得前完全一致。`lease_test.passed=true`。缓存类型为 `0x12`（原厂 `PA2NC_UC`，非缓存），不能按缓存内存强行建立另一个别名。
+The user reported that capture and playback were normal. Readback of `collect-1794709055945598000.bin` completed and the stock call was restored: the entry was hit once, handle `0x3468`, Open and Close both returned 0, one correct range was returned, while held the references were 1/exclusive state 3, and after release the first 32 bytes of the record were exactly identical to before acquisition. `lease_test.passed=true`. The cache type is `0x12` (stock `PA2NC_UC`, non-cached), so another alias must not be forcibly created as if it were cached memory.
 
-下一候选 `.lab/capture-kernel/1794709776005717000/` 为 `--route grain`，临时模块 `a7capgrain`、专用指令 `0xa7b`。它会改变**下一张**照片源图像的中央 256 × 128 区域亮度，固定颗粒强度 9，不是完整画面功能，也未接菜单参数。采用现有 `a7-film-frame.c` 算法；取景、RAW 和持久固件均未修改。
+The next candidate `.lab/capture-kernel/1794709776005717000/` is `--route grain`, temporary module `a7capgrain`, dedicated instruction `0xa7b`. It will change the luma of the central 256 × 128 region of the source image of the **next** photo, with a fixed grain strength of 9; it is not a full-frame feature, nor is it wired to the menu parameter. It uses the existing `a7-film-frame.c` algorithm; live view, RAW and persistent firmware are all unmodified.
 
-- 只接受此前确认的源几何、空闲分块状态、单范围和排他占用；高位银行句柄暂拒绝。
-- 原厂全局锁只用于取得／释放引用；复制、计算和像素写入期间恢复中断并释放全局锁，保留 DMM 排他引用。
-- 核对物理范围和原厂虚拟映射均为非缓存，使用原映射 `0x7a000000`。字节访问加内存屏障，不创建缓存别名、不进行缓存失效／写回。
-- 取得中央区域外加 8 像素边框（272 × 144）的副本，在自有缓冲区计算，验证只改变内部亮度字节后才写回。回读整个小块，包含边框和色度，必须与目标逐字节一致。发现不一致则恢复原亮度，再回读记录恢复结果；该实验不证明整帧 DMA 所有消费者的普遍行为。
-- 保存原始、目标、真机回读三份小块，`research/capture_grain_fetch.py` 在 collect 停用后取回，校验允许改变的字节范围及记录计数。即使源写入已验证，也不自动把 JPEG 效果标为通过。
+- Only the previously confirmed source geometry, idle chunk state, single range and exclusive lease are accepted; high-bank handles are rejected for now.
+- The stock global lock is only used to acquire/release the reference; during copying, computation and pixel writing, interrupts are restored and the global lock is released, with the DMM exclusive reference retained.
+- The physical range and the stock virtual mapping are both verified to be non-cached, and the original mapping `0x7a000000` is used. Byte accesses are accompanied by memory barriers; no cache alias is created and no cache invalidation/write-back is performed.
+- A copy of the central region plus an 8-pixel border (272 × 144) is taken and computed in its own buffer, and written back only after verifying that only interior luma bytes change. The whole small block, including border and chroma, is read back and must match the target byte-for-byte. If a mismatch is found, the original luma is restored, and the restore result is then read back and recorded; this experiment does not prove the general behavior of all consumers of the whole-frame DMA.
+- Three copies of the small block (original, target and real-camera readback) are saved; `research/capture_grain_fetch.py` retrieves them after collect disarms, verifying the byte range allowed to change and the recorded counts. Even if the source write has been verified, the JPEG effect is not automatically marked as passed.
 
-QEMU 桥接 128 次调用／1,540 项检查通过；私有全幅缓冲区 + 原厂 Open/Close 的区域写入、边界、模拟不一致恢复测试通过 27,764 项检查。锁、缓存分类和屏障在该夹具中模拟，因此必须继续真机验证。
+The QEMU bridge passes 128 calls/1,540 checks; the region write, bounds and simulated-mismatch restore tests on a private full-frame buffer + stock Open/Close pass 27,764 checks. The lock, cache classification and barriers are simulated in this fixture, so real-camera verification must continue.
 
-真机同包自检 `selftest-1794709832245124000.bin` 加载、私有缓冲区颗粒处理、卸载均成功；`private_selftest=1`。`arm-1794710577476855000.bin` 启用成功，已请用户拍 JPEG（L），中央尽量为灰墙或纯色物体，放大回放后接回 UTM，不重启。此时 `written_luma_bytes=0`，尚未声称真机像素写入或 JPEG 颗粒通过。持久固件仍为 r14。
+The same-bundle self-test on the real camera, `selftest-1794709832245124000.bin`, succeeded for load, private-buffer grain processing and unload; `private_selftest=1`. `arm-1794710577476855000.bin` armed successfully, and the user has been asked to shoot a JPEG (L), with the center on a gray wall or solid-color object as far as possible, zoom in during playback and then reconnect to UTM, without restarting. At this point `written_luma_bytes=0`, and neither a real-camera pixel write nor JPEG grain has yet been claimed to pass. The persistent firmware is still r14.
 
-### 小区域真实像素与 JPEG 通过（2026-11-15）
+### Small-region real pixels and JPEG passed (2026-11-15)
 
-用户反馈拍摄、回放正常。`collect-1794710717657518000.bin` 已取回且原厂调用恢复：一次命中，Open/Close 成功、状态恢复，非缓存类型 18；颗粒处理状态 0，29,544 个亮度字节发生非零变化，写回 32,768 个亮度字节，无恢复分支，计时 6 ticks（此内核 HZ=100，约 60 ms，包含复制、计算和核对，不能直接外推整图）。
+The user reported that capture and playback were normal. `collect-1794710717657518000.bin` has been retrieved and the stock call restored: one hit, Open/Close succeeded and the state was restored, non-cached type 18; grain processing status 0, 29,544 luma bytes changed by a non-zero amount, 32,768 luma bytes were written back, no restore branch, and the timing was 6 ticks (this kernel has HZ=100, about 60 ms, including copying, computation and verification; it cannot be extrapolated directly to the whole image).
 
-`grain-sample.bin` 三份副本共 235,040 字节回读通过，目标与真机回读 SHA-256 相同（`acd5b71d...b04fbb`），色度／边框无禁止变化。`grain-sample.json` 的 `source_pixel_write_verified=true`。
+The three copies in `grain-sample.bin`, 235,040 bytes in total, passed readback; the target and the real-camera readback have the same SHA-256 (`acd5b71d...b04fbb`), and there are no forbidden changes in chroma/border. `grain-sample.json` has `source_pixel_write_verified=true`.
 
-随后只读复制实际照片 `_DSC1766.JPG`，6000 × 4000、3,276,800 字节，SHA-256 `0dc05ad59a80ff3f327f2c0fe65125ca611da7981fcf81df727cf8d96eee1eec`。整段串口输出超时并失去响应后，重启的是无磁盘实验 VM，未重启相机；用 64 KiB、逐块及整文件哈希校验完成传输，删除 guest 私有照片中转文件。未重拍。
+The actual photo `_DSC1766.JPG` was then copied read-only: 6000 × 4000, 3,276,800 bytes, SHA-256 `0dc05ad59a80ff3f327f2c0fe65125ca611da7981fcf81df727cf8d96eee1eec`. After output of the whole stream over serial timed out and stopped responding, what was restarted was the diskless experimental VM, not the camera; the transfer was completed with 64 KiB chunks and per-chunk and whole-file hash verification, and the private photo intermediate file on the guest was deleted. No reshoot.
 
-实际 JPEG 中央对应位置清晰呈现颗粒矩形，和修改区域吻合；已目视检查 `grain-jpeg-comparison.png`（源图前／源图后／实际 JPEG）。局部纹理指标约为外部的 2.97 倍；已知噪声与 JPEG 小范围平移搜索最高相关性约 0.292，**不是**源图到 JPEG 的逐像素恒等证明。结合限定区域的源写入、已知边界和实际 JPEG，可确认此次颗粒进入直出。完整证据写入包内 `jpeg-verification.json`；尚未验证整图颗粒。
+The corresponding central position in the actual JPEG clearly shows a grain rectangle, which matches the modified region; `grain-jpeg-comparison.png` (source before/source after/actual JPEG) has been inspected visually. The local texture metric is about 2.97 times that of the outside; the highest correlation in a small-range translation search between the known noise and the JPEG is about 0.292, which is **not** a pixel-for-pixel identity proof from the source image to the JPEG. Combining the source write to the bounded region, the known boundary and the actual JPEG, it can be confirmed that this grain made it into the straight-out-of-camera output. The complete evidence is written to `jpeg-verification.json` in the bundle; whole-image grain has not yet been verified.
 
-### 整图临时测试候选
+### Whole-image temporary test candidate
 
-候选 `.lab/capture-kernel/1794711580530284000/`，路由 `--route full`、模块 `a7capfull`、专用指令 `0xa7c`。下一次 JPEG（L）在原厂排他引用期间处理有效区 6000 × 4000，跳过每行左侧 80 像素；固定强度 9、种子 `0x5a7f1203`，暂未接菜单强度，也不是永久安装版。
+Candidate `.lab/capture-kernel/1794711580530284000/`, route `--route full`, module `a7capfull`, dedicated instruction `0xa7c`. The next JPEG (L) has its effective area 6000 × 4000 processed while the stock exclusive reference is held, skipping the 80 pixels on the left of each row; fixed strength 9, seed `0x5a7f1203`; it is not yet wired to the menu strength, nor is it a permanently installed version.
 
-它使用同一优化颗粒算法，整图处理不持有全局自旋锁、不关闭中断。仍保存中心 272 × 144 源样本，以完整图像坐标计算独立慢速参考，处理后逐字节核对；该样本只能证明采样位置，不能宣称整幅逐字节回读。报告 `[349]` 在此路由表示 24,000,000 个**处理的亮度像素**，不是非零变化或实际写指令计数。整图未保留 48 MB 原始副本，如校验失败会记录失败，不能声称已回滚整图。
+It uses the same optimized grain algorithm, and whole-image processing does not hold the global spinlock or disable interrupts. The central 272 × 144 source sample is still saved, an independent slow reference is computed in full-image coordinates, and it is checked byte-for-byte after processing; this sample can only prove the sampled position, and a byte-for-byte readback of the whole frame cannot be claimed. Report `[349]` on this route means 24,000,000 **processed luma pixels**, not a count of non-zero changes or of actual write instructions. A 48 MB original copy of the whole image is not kept; if verification fails the failure is recorded, and it cannot be claimed that the whole image was rolled back.
 
-离线全幅私有缓冲区、原厂 Open/Close 和模拟回读错误共 19,452,765 项检查通过，确认仅有效区亮度变化、色度和左侧行填充保留，并且核对失败不谎报恢复成功。桥接 128 次调用／1,540 项检查通过。真机同包自检 `selftest-1794711638078500000.bin` 加载、私有缓冲区算法自检、卸载均成功；尚无整图实拍耗时结果，持久模块仍为 r14。
+Offline, the full-frame private buffer, stock Open/Close and simulated readback errors pass 19,452,765 checks in total, confirming that only effective-area luma changes, chroma and the left row padding are preserved, and that a verification failure does not falsely report a successful restore. The bridge passes 128 calls/1,540 checks. The same-bundle self-test on the real camera, `selftest-1794711638078500000.bin`, succeeded for load, the private-buffer algorithm self-test and unload; there is not yet a timing result for a whole-image real shot, and the persistent module is still r14.
 
-`arm-1794711734730571000.bin` 已启用整图一次性候选，等待用户拍摄。用户已被告知固定强度 9、可能增加保存等待时间、不重启，并在回放后接回 UTM。当前尚未命中真实整图处理。
+`arm-1794711734730571000.bin` has armed the whole-image one-shot candidate, waiting for the user to shoot. The user has been told about the fixed strength 9, that the save wait time may increase, not to restart, and to reconnect to UTM after playback. No real whole-image processing has been hit yet.
 
 
-### 整图实拍通过；性能优化候选（2026-11-15）
+### Whole-image real shot passed; performance optimization candidate (2026-11-15)
 
-整图回读 `collect-1794711883154245000.bin` 完成，原厂调用已恢复。命中一次，Open/Close 均成功、占用状态恢复；24,000,000 个有效亮度像素处理完成，耗时 996 ticks（HZ=100，即 **9.96 秒**）。没有发生失败／回滚分支。
+The whole-image readback `collect-1794711883154245000.bin` completed, and the stock call has been restored. One hit, Open/Close both succeeded and the lease state was restored; processing of 24,000,000 effective luma pixels completed, taking 996 ticks (HZ=100, i.e. **9.96 seconds**). No failure/rollback branch occurred.
 
-中心 272 × 144 样本中 32,680 个亮度字节发生变化，真机回读与独立参考完全相同、色度无禁止变化。样本 SHA-256 `fa254b9b0b70189c42b553d4a74b4d30d97d1247b16ad2ab7b1833c9664b84b5`。这不是全图逐字节回读。
+In the central 272 × 144 sample, 32,680 luma bytes changed, the real-camera readback is exactly identical to the independent reference, and there are no forbidden changes in chroma. Sample SHA-256 `fa254b9b0b70189c42b553d4a74b4d30d97d1247b16ad2ab7b1833c9664b84b5`. This is not a byte-for-byte readback of the whole image.
 
-实际 JPEG `_DSC1767.JPG` 为 6000 × 4000、4,718,592 字节，SHA-256 `d125a0aaa2e882b5aa5f59240c50bfa088f121deb05ddce55622e6cd78d22d1f`。已目视检查整图缩略预览及左上／中央／右下三个原尺寸裁片，颗粒覆盖整幅，拍摄和回放由用户确认正常。证据见包内 `jpeg-verification.json`。这是固定强度 9 的临时单次处理，不是可调或持久安装版；持久固件仍为 r14。
+The actual JPEG `_DSC1767.JPG` is 6000 × 4000, 4,718,592 bytes, SHA-256 `d125a0aaa2e882b5aa5f59240c50bfa088f121deb05ddce55622e6cd78d22d1f`. The whole-image thumbnail preview and three original-size crops at top left/center/bottom right have been inspected visually; grain covers the whole frame, and capture and playback were confirmed normal by the user. The evidence is in `jpeg-verification.json` in the bundle. This is a temporary single-shot processing at fixed strength 9, not an adjustable or persistently installed version; the persistent firmware is still r14.
 
-接下来优化对非缓存源图像的访问：对齐 UYVY/YUYV 采用 32 位成对读取／写回，色度位保持原值；未对齐布局沿用逐字节路径，颗粒算法和坐标不变。ASan/UBSan 下 6,720 个不同格式、对齐、跨度、边界和参数组合与慢速参考逐字节一致；完整私有源图和原厂占用函数夹具通过 19,452,765 项检查。尚未实测新的耗时。
+Next, access to the non-cached source image is optimized: aligned UYVY/YUYV uses 32-bit paired read/write-back, with the chroma bits kept at their original values; unaligned layouts keep the byte-by-byte path, and the grain algorithm and coordinates are unchanged. Under ASan/UBSan, 6,720 combinations of different formats, alignments, strides, bounds and parameters are byte-for-byte identical to the slow reference; the complete private source image and stock lease function fixture passes 19,452,765 checks. The new timing has not yet been measured.
 
-下一临时路由 `fast` 使用独立模块 `a7capfast` 和 UDF `0xa7d`，避免覆盖已停用但仍固定在内核中的旧模块。必须通过同包真机自检后才启用下一张照片；没有把离线测试当成真机性能验证。
+The next temporary route `fast` uses a separate module `a7capfast` and UDF `0xa7d`, to avoid overwriting the old module that has been disarmed but is still pinned in the kernel. It must pass the same-bundle real-camera self-test before the next photo is armed; offline tests have not been treated as real-camera performance verification.
 
 
-### 加速实测、菜单验证与连续拍摄缺陷
+### Speed-up measurement, menu verification and consecutive-shot defect
 
-`fast` 包 `.lab/capture-kernel/1794712444608594000/` 的自检、启用、回读全部成功；`collect-1794712604661099000.bin` 记录 24,000,000 像素、876 ticks，即 8.76 秒，相比上一张约缩短 12%。用户确认拍摄和回放正常；采样中 32,942 个 Y 字节变化，实际与参考 SHA 相同，色度无变化。仍为单张临时版。
+The self-test, arming and readback of the `fast` bundle `.lab/capture-kernel/1794712444608594000/` all succeeded; `collect-1794712604661099000.bin` records 24,000,000 pixels and 876 ticks, i.e. 8.76 seconds, about 12% shorter than the previous shot. The user confirmed capture and playback were normal; in the sample 32,942 Y bytes changed, the actual and reference SHA are the same, and chroma is unchanged. It is still a single-shot temporary version.
 
-只读运行环境证据 `.lab/grain-boot-context/1794712722018997000/`：当前 `im.elf`（PID 158）加载了 `viewUnified2.so` 和 `a7fl.so`，UID=0，CapEff 包含 CAP_SYS_MODULE。这证明当前运行进程具备加载权限，不是冷启动加载已通过。
+Read-only runtime environment evidence `.lab/grain-boot-context/1794712722018997000/`: the current `im.elf` (PID 158) has loaded `viewUnified2.so` and `a7fl.so`, UID=0, and CapEff includes CAP_SYS_MODULE. This proves that the currently running process has load permission, not that loading at cold boot has passed.
 
-新增离线「颗粒（拍后）」资源 ID `0x0204fdaf`，菜单标量 ID `0x700f`，范围 0–9；放在第三页白位后、保存前，页面为 6/6/4 行。原曲线及保存 ID 保持不变。沿用 schema 4 的 `film[bank][0]`，三个风格各自保存。原厂资源解析、原生菜单构造、三组独立保存、取消及模拟冷启动已通过。此时只有菜单候选，尚未链接到拍摄内核，候选不可用于发布。
+Added the offline "Grain (Capture)" resource ID `0x0204fdaf`, menu scalar ID `0x700f`, range 0–9; it is placed on the third page after White Point and before Save, and the pages have 6/6/4 rows. The original curve and save IDs are unchanged. It reuses `film[bank][0]` of schema 4, saved separately for each of the three looks. Stock resource parsing, native menu construction, three independent saves, cancel, and simulated cold boot have passed. At this point there is only a menu candidate, not yet linked to the capture kernel, and the candidate cannot be used for release.
 
-`repeat` 包 `.lab/capture-kernel/1794713007063983000/` 已通过同包自检并实际拍两张。用户确认两张拍摄回放正常，但 `collect-1794713197378826000.bin` 显示 **完成 1 张、失败 1 张**，不能写成两张颗粒通过。第二张句柄 `0xd959` 带高位索引扩展，旧检查将 bit15 误算进代数并访问错误槽位，返回 ESTALE；在像素写入前停止并将颗粒选择关闭，原厂调用已恢复。
+The `repeat` bundle `.lab/capture-kernel/1794713007063983000/` has passed the same-bundle self-test and two shots were actually taken. The user confirmed that capture and playback of both were normal, but `collect-1794713197378826000.bin` shows **1 completed and 1 failed**, so it cannot be written up as grain passing on both shots. The second shot's handle `0xd959` carries the high index extension bit; the old check wrongly counted bit15 into the generation and accessed the wrong slot, returning ESTALE; it stopped before any pixel write and turned the grain selection off, and the stock call has been restored.
 
-原厂解析器 `0x85a4` 明确用低 10 位与 bit15 组成 11 位索引，`0x85d8` 仅取 bit10…14 作代数；Open 在 `0x88c8` 限制索引 < 0x580。修正采样与占用检查后，QEMU 执行原厂解析器遍历 65,536 种句柄，并在两个索引组的全部 1,408 个合法槽位执行原厂排他 Open/Close，共 133,913 项检查通过；边界采样 14 案例通过。保留原有几何、代数、范围、占用、上下文及缓存检查。
+The stock resolver `0x85a4` explicitly forms an 11-bit index from the low 10 bits and bit15, and `0x85d8` takes only bit10...14 as the generation; Open at `0x88c8` limits the index to < 0x580. After correcting the sampling and lease checks, QEMU runs the stock resolver over all 65,536 handles, and executes the stock exclusive Open/Close on all 1,408 valid slots of the two index groups, passing 133,913 checks in total; the 14 boundary sampling cases pass. The existing geometry, generation, range, lease, context and cache checks are retained.
 
-修正版使用独立 `banks` 路由、`a7capbanks` 模块、UDF `0xa7f`，候选 `.lab/capture-kernel/1794713346566010000/`。待同包真机自检和再次两张验证后才能继续发布；没有持久刷入新固件，r14 保持原样。
+The corrected version uses a separate `banks` route, the `a7capbanks` module and UDF `0xa7f`, candidate `.lab/capture-kernel/1794713346566010000/`. Release can only continue after the same-bundle real-camera self-test and another two-shot verification; no new firmware has been persistently flashed, and r14 remains as it was.
 
 
-### 双组句柄实拍通过与完整候选
+### Two-bank handle real shots passed and the complete candidate
 
-`banks` 候选自检 `selftest-1794713412693503000.bin`、启用 `arm-1794713510020385000.bin`、回读 `collect-1794713830705013000.bin` 均成功。真实拍摄两张，计数完成 2、失败 0，最后一张处理 24,000,000 个有效亮度像素、耗时 874 ticks（8.74 秒），Open/Close 成功且资源状态恢复。用户确认两张均正常拍摄与回放。
+For the `banks` candidate, the self-test `selftest-1794713412693503000.bin`, arming `arm-1794713510020385000.bin` and readback `collect-1794713830705013000.bin` all succeeded. Two real shots were taken, with counts of 2 completed and 0 failed; the last shot processed 24,000,000 effective luma pixels in 874 ticks (8.74 seconds), Open/Close succeeded and the resource state was restored. The user confirmed that both shots captured and played back normally.
 
-最后一张的 272 × 144 源样本中 32,500 个亮度字节变化，色度无变化，实际与独立参考逐字节相同，SHA-256 `cd2fae3d8f1b435ffd38057d1158fed4e59895cf379cbe06962f4a785b398264`；这是局部读回，不是全帧字节验证。原厂调用已经恢复，临时模块保留至重启。
+In the last shot's 272 × 144 source sample, 32,500 luma bytes changed, chroma is unchanged, and the actual is byte-for-byte identical to the independent reference, SHA-256 `cd2fae3d8f1b435ffd38057d1158fed4e59895cf379cbe06962f4a785b398264`; this is a local readback, not whole-frame byte verification. The stock call has been restored, and the temporary module is kept until restart.
 
-真实用户态控制桥证据 `.lab/grain-backend-live/1794713754379608000/`：同一 `im.elf` 进程使用未来驻留模块的桥接代码，对已加载内核执行强度 9 → 关闭 → 9，每次 sysfs 写入和回读均返回 0。该测试没有从冷启动加载内核；冷启动仍待完整安装后由用户验证。
+Real user-space control bridge evidence `.lab/grain-backend-live/1794713754379608000/`: the same `im.elf` process, using the bridge code of the future resident module, ran strength 9 → off → 9 against the loaded kernel module, with every sysfs write and readback returning 0. This test did not load the kernel module from a cold boot; cold boot is still to be verified by the user after the complete install.
 
-完整构建入口为 `research/native_module.py`，在 r14 选项后增加：
+The complete build entry is `research/native_module.py`, adding after the r14 options:
 
 ```sh
 --capture-grain-menu --capture-grain-kernel .lab/capture-kernel/1794713346566010000 --capture-grain-bridge-proof .lab/grain-backend-live/1794713754379608000/proof.json
 ```
 
-输出 `.lab/native-module-grain-capture/`。`a7fl.so` 内嵌已通过实拍的内核模块，开机先以关闭状态加载，校验相同源码身份与启用状态，然后同步已保存风格的颗粒值。编辑、切换风格、确认保存和取消会同步对应值；处理开始时固定一份参数与本次种子，中途设置不改变在处理的帧。源图检查或处理失败时，内核停用颗粒，等待显式设置／保存重试；不会在未知源上继续写像素。
+Output `.lab/native-module-grain-capture/`. `a7fl.so` embeds the kernel module that has passed real shots; at power-on it is first loaded in the off state, the same source identity and armed state are verified, and then the grain value of the saved look is synced. Editing, switching looks, confirming a save and cancelling sync the corresponding value; when processing starts, one copy of the parameters and this shot's seed is fixed, and settings changed midway do not alter the frame being processed. When the source image check or processing fails, the kernel module disables grain and waits for an explicit set/save to retry; it will not continue writing pixels to an unknown source.
 
-菜单仍是创意外观三页，第三页为亮部、白位、颗粒（拍后）、保存。原曲线编号、保存编号和 schema 4 保持不变。支持已验证的 6000 × 4000 JPEG（L）源，不声称其它 JPEG 尺寸、视频、取景或 RAW 已接入。0 为关闭；其它档位算法／菜单测试覆盖 0–9，真实整图实拍目前以强度 9 验证。
+The menu is still the three Creative Look pages, with the third page being Light Tones, White Point, Grain (Capture), Save. The original curve IDs, save IDs and schema 4 are unchanged. The verified 6000 × 4000 JPEG (L) source is supported; no claim is made that other JPEG sizes, video, live view or RAW are hooked up. 0 is off; for the other levels the algorithm/menu tests cover 0–9, and real whole-image shots have so far been verified at strength 9.
 
-候选安装入口 `deploy_fl_grain.py`，精确前像是已验收 r14 模块及 r13/r14 曲线语言文件。顺序为简中资源 1501、英文资源 1502、模块 15，各自独立备份和日志；保留 `/setting/A7FL0.CFG`、`A7FL1.CFG` 原始字节，完整回读后再冷启动验收。本文这段记录的是候选和流程，实际安装是否完成必须看包下 `verified.json`，不能从构建通过推断已刷入。
-
-
-### r15 持久写入完成，等待冷启动验收
-
-2026-11-15 已按用户授权写入完整候选，安装包 `.lab/native-fl-releases/update-r15-grain-tyoj7ine/`，证据 `write-1794714164598707000/verified.json`。三个事务 1501、1502、15 均阶段 100、status=0，新文件及旧备份完整回读通过，`/usr` 恢复只读，WBI 和 viewUnified2.so 不变；两份用户配置在安装前后逐字节相同。
-
-- 模块 115,380 字节：`33d103c891660cf9521a7661a31c114252070bd2c49c92f930079bc10c15c49d`。
-- 简中资源：`afe011239985632d26538559006d0a470dcea2b9e181a11979c6c6b7aef82d77`。
-- 英文资源：`b96c0a7a441743ab6f202a0ed1364ae14cc844e12898918c783efea899529a59`。
-
-已请用户冷启动，FL3 第三页设置颗粒 9、确认保存，用全画幅／3:2／JPEG L 拍摄并回放，再次重启检查值保留后接回 UTM。**写入完成不等于冷启动和完整菜单到 JPEG 链路已验收**；此刻最后验收基线仍是 r14，r15 尚待用户反馈和重启回读，不重复运行安装包。
-
-只读检查器 `.lab/native-inspect-grain-r15/` 已按新模块生成并通过 2,155 项原厂访问器检查；`research/grain_resident_read.py` 同时读取驻留状态、内核选择值、运行时间和配置，使用与固件相同的 schema-4 解码器读取三组颗粒／曲线，不加载或重新启用内核、不保存设置。旧通用 `camera.native_status` 的配置解码只支持 schema 1–3，因此此处仅使用它的驻留报告读取，不能将其旧配置诊断误报为 schema-4 损坏。
+The candidate install entry is `deploy_fl_grain.py`; the exact pre-image is the accepted r14 module and the r13/r14 curve language files. The order is Simplified Chinese resource 1501, English resource 1502, module 15, each with its own backup and log; the original bytes of `/setting/A7FL0.CFG` and `A7FL1.CFG` are preserved, and acceptance by cold boot follows only after a complete readback. This passage records the candidate and the procedure; whether the actual install has completed must be determined from `verified.json` under the package, and cannot be inferred from the build passing.
 
 
-### r15 冷启动反馈与只读核对（2026-11-15）
+### r15 persistent write complete, awaiting cold boot acceptance
 
-用户反馈「有颗粒菜单，拍摄回放正常，重启后仍为 9，已接回 UTM」。随后只读检查 `.lab/grain-resident-read/1794714565483365000/` 确认已安装模块哈希与 r15 相同，驻留 bootstrap ready=1、stage=3，runtime fault=0、last_error=0；内核已启用，本次运行完成处理 1 张、失败 0 张。检查器未加载内核、未保存参数、未写入持久文件。
+On 2026-11-15 the complete candidate was written with the user's authorization, install package `.lab/native-fl-releases/update-r15-grain-tyoj7ine/`, evidence `write-1794714164598707000/verified.json`. The three transactions 1501, 1502 and 15 all reached stage 100 with status=0, the new files and old backups passed complete readback, `/usr` was restored to read-only, and WBI and viewUnified2.so are unchanged; the two user configuration files are byte-for-byte identical before and after the install.
 
-两份 schema-4 配置经固件同源解码器分别解码：slot 1 是 generation 50，FL3 颗粒 9；slot 0 是更新的 generation 51，FL3 颗粒 0。当前运行 generation=51、dirty=0，内核 selection=48（FL3、颗粒 0），与最新保存值一致。这证明当前颗粒关闭，不能将用户反馈的「重启后仍为 9」写成已由本次回读独立确认。已询问用户是否在测试后调回 0 并保存，待澄清后完成验收记录；没有擅自改回 9，也不重复烧录。原始证明保持不变，单独记录在 `acceptance-review.json`。
+- Module, 115,380 bytes: `33d103c891660cf9521a7661a31c114252070bd2c49c92f930079bc10c15c49d`.
+- Simplified Chinese resource: `afe011239985632d26538559006d0a470dcea2b9e181a11979c6c6b7aef82d77`.
+- English resource: `b96c0a7a441743ab6f202a0ed1364ae14cc844e12898918c783efea899529a59`.
+
+The user has been asked to cold boot, set grain to 9 on the third page of FL3, confirm the save, shoot in full frame/3:2/JPEG L and play back, then restart again to check the value is retained and reconnect to UTM. **A completed write does not mean cold boot and the complete menu-to-JPEG chain have been accepted**; at this moment the last accepted baseline is still r14, r15 is still awaiting user feedback and a post-restart readback, and the install package is not to be run again.
+
+The read-only inspector `.lab/native-inspect-grain-r15/` has been generated for the new module and passes 2,155 stock accessor checks; `research/grain_resident_read.py` reads the resident state, kernel selection value, uptime and configuration together, reading the three sets of grain/curves with the same schema-4 decoder as the firmware, without loading or re-arming the kernel module and without saving settings. The configuration decoding of the old generic `camera.native_status` only supports schema 1–3, so here only its resident report read is used, and its old configuration diagnosis must not be misreported as schema-4 corruption.
 
 
-### r15 验收完成，作为后续开发基线（2026-11-15）
+### r15 cold boot feedback and read-only check (2026-11-15)
 
-用户进一步确认「是，试完调回了 0」。generation 50 的颗粒 9 → generation 51 的颗粒 0 是用户主动保存的结果，与当前拍摄端 selection=48 一致，不是参数丢失。结合用户冷启动、菜单、拍摄回放和重启保留反馈，以及上述驻留与内核只读回查，r15 在已验证范围内验收通过，替代 r14 作为本机后续更新的前像基线。当前颗粒保持 0，没有修改用户设置或重复写入。
+The user reported "the grain menu is there, capture and playback are normal, it is still 9 after restart, reconnected to UTM". The subsequent read-only check `.lab/grain-resident-read/1794714565483365000/` confirmed that the installed module hash is the same as r15, resident bootstrap ready=1, stage=3, runtime fault=0, last_error=0; the kernel module is armed, and in this run 1 shot completed processing and 0 failed. The inspector did not load the kernel module, save parameters or write persistent files.
 
-最终记录为 `.lab/grain-resident-read/1794714565483365000/acceptance-final.json`；保留先前待核对记录及原始回读，不回填历史证明。已验证范围为全画幅、3:2、JPEG 大尺寸 L（6000 × 4000）的拍后颗粒，强度 9 的处理约增加 9 秒。颗粒不作用于实时取景或 RAW，光晕尚未接入；其它尺寸、连拍和其它强度的实拍效果不由此次验收推定。菜单及三个风格独立参数通过离线测试，本轮真机颗粒验收使用 FL3。
+The two schema-4 configuration files were each decoded by the decoder from the same source as the firmware: slot 1 is generation 50, FL3 grain 9; slot 0 is the newer generation 51, FL3 grain 0. The current runtime has generation=51, dirty=0, and kernel selection=48 (FL3, grain 0), consistent with the latest saved value. This proves that grain is currently off, and the user's report of "still 9 after restart" cannot be written up as independently confirmed by this readback. The user has been asked whether they set it back to 0 and saved after testing, and the acceptance record will be completed once this is clarified; it was not changed back to 9 on our own initiative, and nothing is flashed again. The original proof is kept unchanged, and this is recorded separately in `acceptance-review.json`.
+
+
+### r15 acceptance complete, as the baseline for subsequent development (2026-11-15)
+
+The user further confirmed "yes, I set it back to 0 after trying it". Grain 9 at generation 50 → grain 0 at generation 51 is the result of a save the user made deliberately, consistent with the current capture-side selection=48, and is not parameter loss. Combining the user's feedback on cold boot, the menu, capture and playback, and retention across restart with the resident and kernel read-only checks above, r15 passes acceptance within the verified scope and replaces r14 as the pre-image baseline for subsequent updates on this camera. Grain currently stays at 0, and the user's settings were not modified nor was anything written again.
+
+The final record is `.lab/grain-resident-read/1794714565483365000/acceptance-final.json`; the earlier pending-check record and the original readback are kept, and the historical proof is not backfilled. The verified scope is post-capture grain for full frame, 3:2, JPEG large size L (6000 × 4000), where processing at strength 9 adds about 9 seconds. Grain does not act on live view or RAW, and halation is not yet hooked up; the real-shot effect at other sizes, in burst shooting and at other strengths is not inferred from this acceptance. The menu and the independent parameters of the three looks pass offline tests, and this round's real-camera grain acceptance used FL3.

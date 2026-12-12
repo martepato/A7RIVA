@@ -39,9 +39,9 @@ def runtime_check():
 
 
 def usb_error(error):
-    return TransportError('无法打开相机 USB 接口。Windows 需为 054C:0C02（大容量）和 '
-        '054C:0336（Sony USB Device）分别配置兼容 libusb 的驱动；关闭其他占用相机的软件。'
-        '工具不会替换驱动或重试写入。原因：'+str(error))
+    return TransportError('Cannot open the camera USB interface. On Windows, 054C:0C02 (mass storage) and '
+        '054C:0336 (Sony USB Device) each need a libusb-compatible driver; close other software using the camera. '
+        'The tool does not replace drivers or retry writes. Cause: '+str(error))
 
 
 class Factory:
@@ -54,7 +54,7 @@ class Factory:
     def call(self,code,data=b'',maximum=32*1024*1024):
         class Response(bytearray):
             def write(self,raw):
-                if len(self)+len(raw)>maximum: raise TransportError('维护响应超出上限')
+                if len(self)+len(raw)>maximum: raise TransportError('Maintenance response exceeds the limit')
                 self.extend(raw)
         reply=Response()
         result,_=self.camera.dev.sendSenserPacket(0x40,struct.pack('<HH',0x1001,code)+data,reply)
@@ -67,12 +67,12 @@ class Factory:
 
     def contents(self,path,maximum=32*1024*1024):
         status,raw=self.read(path,maximum)
-        if status!=(0,0): raise TransportError(f'相机文件读取失败：{path} {status}')
+        if status!=(0,0): raise TransportError(f'Camera file read failed: {path} {status}')
         return raw
 
     def checked(self,code,data=b''):
         status,raw=self.call(code,data)
-        if status!=(0,0): raise TransportError(f'维护命令失败：{code:#x} {status}')
+        if status!=(0,0): raise TransportError(f'Maintenance command failed: {code:#x} {status}')
         return raw
 
     def run(self,payload,report):
@@ -81,7 +81,7 @@ class Factory:
         self.checked(0x4002,b'\0\0')
         for name in names:
             if self.read(self.prefix+name)[0]!=self.missing:
-                raise TransportError('相机上已有未清理的任务；停止，不能覆盖：'+name)
+                raise TransportError('An uncleaned task already exists on the camera; stopping, cannot overwrite: '+name)
         try:
             self.checked(0x000f,b'\0libJit.so\0')
             self.checked(0x0010,b'\0\xff\0'+payload)
@@ -94,19 +94,19 @@ class Factory:
                     self.checked(0x000f,b'\0'+name.encode()+b'\0')
                     self.checked(0x0012,b'\0\xff')
                     status,_=self.read(self.prefix+name)
-                if status!=self.missing: raise TransportError('临时文件清理未确认：'+name)
+                if status!=self.missing: raise TransportError('Temporary file cleanup not confirmed: '+name)
 
 
 class LibusbAdapter:
     def __init__(self):
         missing=[n for n,ok in dependencies().items() if not ok]
-        if missing: raise TransportError('USB 依赖未安装：'+', '.join(missing))
+        if missing: raise TransportError('USB dependencies not installed: '+', '.join(missing))
         import usb.core
         import usb.util
         import libusb_package
         self.core,self.util=usb.core,usb.util
         self.backend=libusb_package.get_libusb1_backend()
-        if self.backend is None: raise TransportError('libusb 动态库未加载')
+        if self.backend is None: raise TransportError('libusb dynamic library not loaded')
 
     def list(self):
         try:
@@ -120,7 +120,7 @@ class LibusbAdapter:
         try:
             interface=device.get_active_configuration()[(0,0)]
             expected=8 if device.idProduct==NORMAL else 255
-            if interface.bInterfaceClass!=expected: raise TransportError('USB 接口类型不符')
+            if interface.bInterfaceClass!=expected: raise TransportError('USB interface class mismatch')
             # Use only the current interface; never a whole-device reset.
             if sys.platform.startswith('linux') and device.is_kernel_driver_active(0):
                 device.detach_kernel_driver(0)
@@ -131,7 +131,7 @@ class LibusbAdapter:
             if device.idProduct==NORMAL:
                 if interface.bInterfaceProtocol==0x50: cls=MscBbbDriver
                 elif interface.bInterfaceProtocol in (0,1): cls=MscCbiDriver
-                else: raise TransportError('不支持此大容量存储协议')
+                else: raise TransportError('This mass storage protocol is not supported')
             else: cls=GenericUsbDriver
             driver=cls(backend)
             device.default_timeout=12000
@@ -147,9 +147,9 @@ class LibusbAdapter:
     def normal_identity(self,driver):
         from pmca.usb import MscDevice
         from pmca.usb.sony import SonyExtCmdCamera,SonyMscExtCmdDevice,isSonyMscCamera
-        if not isSonyMscCamera(MscDevice(driver).getDeviceInfo()): raise TransportError('设备不是 Sony 相机')
+        if not isSonyMscCamera(MscDevice(driver).getDeviceInfo()): raise TransportError('The device is not a Sony camera')
         info=SonyExtCmdCamera(SonyMscExtCmdDevice(driver)).getCameraInfo()
-        if info.modelName!='ILCE-7M3': raise TransportError('只支持 ILCE-7M3')
+        if info.modelName!='ILCE-7M3': raise TransportError('Only ILCE-7M3 is supported')
 
     def authenticate(self,driver):
         from pmca.usb.sony import SonySenserAuthDevice
@@ -170,15 +170,15 @@ class LibusbAdapter:
 def connect(*,allow_switch=False,adapter=None,progress=lambda message:None,timeout=40):
     adapter=adapter or LibusbAdapter()
     devices=adapter.list()
-    if len(devices)!=1: raise TransportError('请只连接一台 A7M3；当前目标数量：'+str(len(devices)))
+    if len(devices)!=1: raise TransportError('Connect exactly one A7M3; current number of targets: '+str(len(devices)))
     device=devices[0]
     if device.idProduct==NORMAL:
-        if not allow_switch: raise TransportError('相机在大容量存储模式，需先明确同意切换服务模式')
-        if sys.platform=='darwin': raise TransportError('Mac 大容量模式仍需 UTM 交接；本入口仅接受已经交回 Mac 的 Sony 服务设备')
+        if not allow_switch: raise TransportError('The camera is in mass storage mode; switching to service mode must be explicitly allowed first')
+        if sys.platform=='darwin': raise TransportError('Mass storage mode on Mac still needs the UTM handover; this entry only accepts a Sony service device already handed back to the Mac')
         driver=adapter.open(device)
         try:
             adapter.normal_identity(driver)
-            progress('已核对 ILCE-7M3，正在切换服务模式')
+            progress('ILCE-7M3 verified; switching to service mode')
             adapter.authenticate(driver)
             # Do not stop authentication here: that reverses the mode switch.
         finally: adapter.close(device)
@@ -186,11 +186,11 @@ def connect(*,allow_switch=False,adapter=None,progress=lambda message:None,timeo
         deadline=time.monotonic()+timeout
         while True:
             found=adapter.list()
-            if len(found)>1: raise TransportError('切换期间出现多台目标设备，停止')
+            if len(found)>1: raise TransportError('Multiple target devices appeared during the switch; stopping')
             if found and found[0].idProduct==SERVICE:
                 device=found[0];break
             if time.monotonic()>=deadline:
-                raise TransportError('等待 Sony USB Device 超时；检查 054C:0336 驱动，不自动重复切换')
+                raise TransportError('Timed out waiting for Sony USB Device; check the 054C:0336 driver. The switch is not repeated automatically')
             time.sleep(.1)
     driver=adapter.open(device)
     auth=None
@@ -199,8 +199,8 @@ def connect(*,allow_switch=False,adapter=None,progress=lambda message:None,timeo
         camera=adapter.camera(driver)
         factory=Factory(camera)
         if bytes(camera.readBackup(0x3e0005))!=b'ILCE-7M3'+bytes(8) or factory.contents('/version.txt')!=BUILD:
-            raise TransportError('维护模式机型或内部版本不是匹配的 A7M3 4.04')
-        progress('服务模式机型和 4.04 构建号已核对')
+            raise TransportError('The maintenance mode model or internal version is not a matching A7M3 4.04')
+        progress('Service mode model and 4.04 build number verified')
         yield camera,factory
     finally:
         try:

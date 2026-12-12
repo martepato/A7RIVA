@@ -96,7 +96,7 @@ insertion needs explicit original parent deep initialization and cursor restore.
 ## Explicit save and optional boot loader
 
 Native scalar setters are not proven to mean final confirmation. The separate
-Save row uses existing resource `0x0204eaab` (保存 / Save), execution kind 4 and
+Save row uses existing resource `0x0204eaab` (Save, `保存`), execution kind 4 and
 process `0x7009`. `a7_menu_bind_action` intercepts only that ID in `execProc`.
 `native_menu_action.py` executes original ViewSettingMenu handler
 `0x217c7c..0x217d52` in QEMU and verifies selected-node dispatch, mode guards,

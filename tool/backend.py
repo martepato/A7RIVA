@@ -16,8 +16,8 @@ from custom_look_recipes import MAX_BYTES, encode, parse
 from look_recipes import FIELDS, LABELS, LOW, HIGH, LOOKS
 
 MAX_ZIP = 64 * 1024 * 1024
-INSTALL_REASON = ('已加入原厂 4.04 实验安装后端；须使用专用实验候选包，先备份检查，再单独确认写入。'
-                  '原厂机首次安装及 Windows 实物 USB 尚未验收。公开 v0.01 旧包不能用于此入口。')
+INSTALL_REASON = ('The experimental stock 4.04 install backend is included; it requires the dedicated experimental candidate package, with backup and checks first, then a separate confirmation before writing. '
+                  'First install on a stock camera and Windows USB on real hardware have not been accepted. The older public v0.01 package cannot be used with this entry.')
 
 
 def digest(data):
@@ -30,7 +30,7 @@ def filename(name):
             re.search(r'[<>:"/\\|?*\x00-\x1f\x7f]', name) or
             not name.lower().endswith('.a7look') or
             re.fullmatch(r'(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?', name)):
-        raise ValueError('文件名须为普通 .a7look 文件名，不能含路径或系统保留名称。')
+        raise ValueError('The file name must be a plain .a7look file name, with no path or system-reserved name.')
     return name
 
 
@@ -57,9 +57,9 @@ def card_root(path):
             (sys.platform == 'win32' and card == Path(card.anchor) and
              card.drive.casefold() == os.environ.get('SystemDrive', 'C:').casefold()) or
             card == Path('/System/Volumes/Data')):
-        raise ValueError('不能选择电脑系统盘。请选择相机的 SD 存储卡。')
+        raise ValueError('The computer system disk cannot be selected. Select the camera SD card.')
     if not card.is_dir() or not any((card / n).is_dir() for n in ('DCIM', 'AVF_INFO', 'PRIVATE')):
-        raise ValueError('请选择 SD 卡根目录（包含 DCIM、AVF_INFO 或 PRIVATE），不要选择 DCIM 内部。')
+        raise ValueError('Select the SD card root directory (containing DCIM, AVF_INFO or PRIVATE), not a location inside DCIM.')
     return card
 
 
@@ -100,7 +100,7 @@ def read_card(path):
     for p in sorted(card_entries(card)):
         try:
             if p.is_symlink() or not p.is_file():
-                raise ValueError('不是普通文件')
+                raise ValueError('Not a regular file')
             with p.open('rb') as stream:
                 row = recipe_record(p.name, stream.read(MAX_BYTES+1))
             result.append(row)
@@ -112,11 +112,11 @@ def read_card(path):
 def copy_plan(path, records):
     card = card_root(path)
     if not isinstance(records, list) or not 1 <= len(records) <= 32:
-        raise ValueError('请选择 1 至 32 个配方。')
+        raise ValueError('Select 1 to 32 recipes.')
     entries = card_entries(card)
     existing = {p.name.casefold(): p for p in entries}
     if len(existing) != len(entries):
-        raise ValueError('卡上存在仅大小写不同的同名文件，请先整理。')
+        raise ValueError('The card has files whose names differ only by case; sort them out first.')
     existing_ids = {}
     for p in entries:
         if p.is_file() and not p.is_symlink():
@@ -133,24 +133,24 @@ def copy_plan(path, records):
         item = parse(raw)
         key = name.casefold()
         if key in planned or item['id'] in ids:
-            raise ValueError('所选配方存在重复文件名或 ID：' + name)
+            raise ValueError('The selected recipes contain a duplicate file name or ID: ' + name)
         if existing_ids.get(item['id'], set()) - {key}:
-            raise ValueError('卡上已有同 ID 的其他文件，取消复制：' + name)
+            raise ValueError('The card already has another file with the same ID; copy cancelled: ' + name)
         ids.add(item['id'])
         state = 'copy'
         if key in existing:
             p = existing[key]
             if p.is_symlink() or not p.is_file():
-                raise ValueError('目标不是普通文件：' + name)
+                raise ValueError('The target is not a regular file: ' + name)
             with p.open('rb') as stream:
                 old = stream.read(MAX_BYTES+1)
             # Treat JSON formatting as immaterial but never overwrite changed parameters.
             if parse(old) != item:
-                raise ValueError('卡上同名文件内容不同，不会覆盖：' + name)
+                raise ValueError('A file with the same name on the card has different content; it will not be overwritten: ' + name)
             state = 'present'
         planned[key] = {'filename': name, 'data': raw, 'state': state, 'sha256': digest(raw)}
     if len(existing.keys() | planned.keys()) > 32:
-        raise ValueError('复制后将超过机内文件列表的 32 项上限。请先移走不用的配方。')
+        raise ValueError('Copying would exceed the 32-entry limit of the in-camera file list. Move unused recipes away first.')
     return card, list(planned.values())
 
 
@@ -168,7 +168,7 @@ def copy_recipes(path, records):
                     stream.flush()
                     os.fsync(stream.fileno())
                 if target.read_bytes() != row['data']:
-                    raise OSError('完整回读不一致')
+                    raise OSError('Full readback mismatch')
             results.append({k: v for k, v in row.items() if k != 'data'})
         except OSError as exc:
             if created:
@@ -177,22 +177,22 @@ def copy_recipes(path, records):
                 except OSError:
                     pass
             return {'ok': False, 'files': results, 'error': f'{row["filename"]}: {exc}',
-                    'message': '复制中断；前面已完成的文件保留，请检查 SD 卡后重试。'}
-    return {'ok': True, 'files': results, 'message': '复制及回读完成。请在系统中安全推出，再到机内「从 SD 卡导入」。'}
+                    'message': 'Copy interrupted; files already completed are kept. Check the SD card and retry.'}
+    return {'ok': True, 'files': results, 'message': 'Copy and readback complete. Safely eject in the operating system, then use "Import from SD card" in the camera.'}
 
 
 def inspect_package(raw, expected=''):
     """Validate all ZIP members in memory; never extract or execute package code."""
     if not raw or len(raw) > MAX_ZIP:
-        raise ValueError('ZIP 大小须在 1 字节至 64 MiB 之间。')
+        raise ValueError('The ZIP size must be between 1 byte and 64 MiB.')
     actual = digest(raw)
     expected = expected.strip().lower()
     if expected and (not re.fullmatch('[0-9a-f]{64}', expected) or expected != actual):
-        raise ValueError('ZIP SHA-256 与填写的发布校验值不一致。')
+        raise ValueError('The ZIP SHA-256 does not match the release checksum entered.')
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         infos = archive.infolist()
         if len(infos) > 10000 or sum(i.file_size for i in infos) > 128*1024*1024:
-            raise ValueError('ZIP 展开大小或文件数超过限制。')
+            raise ValueError('The ZIP uncompressed size or file count exceeds the limit.')
         members, names = {}, set()
         for info in infos:
             name = info.filename
@@ -202,38 +202,38 @@ def inspect_package(raw, expected=''):
                     any(ord(c) < 32 for c in name) or name.casefold() in names or
                     stat.S_ISLNK(info.external_attr >> 16) or info.flag_bits & 1 or
                     info.file_size > 16*1024*1024):
-                raise ValueError('ZIP 含不支持、重复或不安全的条目：' + name)
+                raise ValueError('The ZIP contains an unsupported, duplicate or unsafe entry: ' + name)
             names.add(name.casefold())
             if not info.is_dir():
                 members[name] = info
         manifests = [n for n in members if len(PurePosixPath(n).parts) == 2 and n.endswith('/release-manifest.json')]
         if len(manifests) != 1:
-            raise ValueError('需要包含 release-manifest.json 的 v0.01 完整功能 ZIP；不是 SD 工具 ZIP。')
+            raise ValueError('A v0.01 full feature ZIP containing release-manifest.json is required; this is not the SD tool ZIP.')
         prefix = manifests[0].rsplit('/', 1)[0] + '/'
         sums = prefix + 'SHA256SUMS'
         if sums not in members or any(not n.startswith(prefix) for n in members):
-            raise ValueError('发布包根目录或校验清单不完整。')
+            raise ValueError('The release package root directory or checksum list is incomplete.')
         checked = set()
         for line in archive.read(sums).decode('utf-8').splitlines():
             match = re.fullmatch(r'([0-9a-f]{64})  (.+)', line)
             if not match:
-                raise ValueError('SHA256SUMS 格式错误。')
+                raise ValueError('Malformed SHA256SUMS.')
             checksum, relative = match.groups()
             name = prefix + relative
             if name not in members or name == sums or name in checked:
-                raise ValueError('校验清单包含未知或重复文件。')
+                raise ValueError('The checksum list contains unknown or duplicate files.')
             if digest(archive.read(name)) != checksum:
-                raise ValueError('文件校验失败：' + relative)
+                raise ValueError('File verification failed: ' + relative)
             checked.add(name)
         if checked != set(members) - {sums}:
-            raise ValueError('存在未列入 SHA256SUMS 的文件。')
+            raise ValueError('There are files not listed in SHA256SUMS.')
         manifest = json.loads(archive.read(manifests[0]))
         module = manifest['module']
         name = prefix + module['file']
         if (manifest['release'] != 'v0.01' or name not in checked or
                 members[name].file_size != module['size'] or digest(archive.read(name)) != module['sha256']):
-            raise ValueError('模块与版本清单不匹配。')
+            raise ValueError('The module does not match the release manifest.')
         return {'sha256': actual, 'files_verified': len(checked), 'manifest': manifest,
                 'external_hash_matched': bool(expected), 'install_enabled': False,
                 'install_reason': INSTALL_REASON,
-                'message': '文件完整性校验通过。此结果不代表机身兼容、来源可信或已经安装。'}
+                'message': 'File integrity verification passed. This result does not mean the camera body is compatible, the source is trustworthy, or anything has been installed.'}

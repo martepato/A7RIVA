@@ -64,15 +64,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if (not self.permitted_host() or self.headers.get('Origin') != self.server.origin or
                 not secrets.compare_digest(self.headers.get('X-A7-Token', ''), self.server.token)):
-            return self.send(403, {'error': '请求未授权，请通过工具启动的窗口操作。'})
+            return self.send(403, {'error': 'Request not authorized. Use the window opened by the tool.'})
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= MAX_ZIP * 4 // 3 + 4096:
-                return self.send(413, {'error': '请求太大或没有内容。'})
+                return self.send(413, {'error': 'The request is too large or empty.'})
             self.connection.settimeout(30)
             raw = self.rfile.read(size)
             if len(raw) != size:
-                raise ValueError('请求未完整接收')
+                raise ValueError('The request was not received completely')
             data = json.loads(raw)
             route = self.path
             if route == '/api/status':
@@ -92,25 +92,25 @@ class Handler(BaseHTTPRequestHandler):
                 result = {'card': str(card), 'files': [{k:v for k,v in row.items() if k != 'data'} for row in plan]}
             elif route == '/api/copy':
                 if self.server.installer.active():
-                    raise ValueError('相机安装任务进行中，不能同时复制 SD 卡')
+                    raise ValueError('A camera install task is in progress; cannot copy to the SD card at the same time')
                 with self.server.copy_lock:
                     result = copy_recipes(data['path'], data['records'])
             elif route == '/api/package':
                 result = inspect_package(base64.b64decode(data['base64'], validate=True), data.get('expected', ''))
             elif route == '/api/first-install/prepare':
                 if data.get('experimental_ack') is not True:
-                    raise ValueError('须先确认候选尚未经原厂机验收')
+                    raise ValueError('You must first acknowledge that the candidate has not been accepted on a stock camera')
                 result = self.server.installer.start(base64.b64decode(data['base64'],validate=True),
                                                      data['expected'].strip(),data.get('allow_switch') is True)
             elif route == '/api/first-install/status':
                 result = self.server.installer.snapshot()
             elif route == '/api/first-install/confirm':
-                if data.get('confirmation') != '安装到原厂 4.04':raise ValueError('确认文字不匹配')
+                if data.get('confirmation') != 'Install to stock 4.04':raise ValueError('The confirmation text does not match')
                 result = self.server.installer.decide(data['job'],True)
             elif route == '/api/first-install/cancel':
                 result = self.server.installer.decide(data['job'],False)
             elif route == '/api/quit':
-                if self.server.installer.active():raise ValueError('安装任务正在进行；等待结束或在备份确认页取消')
+                if self.server.installer.active():raise ValueError('An install task is in progress; wait for it to finish or cancel it on the backup confirmation page')
                 result = {'ok': True}
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
             else:
@@ -133,11 +133,11 @@ def main():
         print(json.dumps(runtime_check()))
         return
     if sys.version_info < (3, 10):
-        raise SystemExit('需要 Python 3.10 或更新版本。')
+        raise SystemExit('Python 3.10 or newer is required.')
     with AppServer(('127.0.0.1', args.port)) as server:
         url = server.origin + '/#' + server.token
-        print('A7M3 Tool 本地窗口：' + url, flush=True)
-        print('关闭工具请点界面右上角「退出工具」，或在终端按 Ctrl+C。', flush=True)
+        print('A7M3 Tool local window: ' + url, flush=True)
+        print('To close the tool, click "Quit tool" at the top right of the page, or press Ctrl+C in the terminal.', flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

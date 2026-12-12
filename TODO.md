@@ -1,117 +1,117 @@
-# 自定义胶片算法 TODO
+# Custom film algorithm TODO
 
-更新日期：2026-11-15。当前基线为 r15 光晕升级版：FL／FL2／FL3独立参数与五点曲线保存、拍后颗粒0–9和正负光晕−9…+9已接入。全画幅3:2 JPEG L的光晕三档实拍、持久版菜单、拍摄回放及负值重启恢复验收通过，见[光晕记录](docs/fl3-film-controls.md)和[机内菜单模块](docs/native-creative-look.md)。下一步优先降低光晕约23–25秒的处理耗时、补测颗粒与光晕叠加、其它JPEG尺寸和连续拍摄；实时颗粒／光晕、RAW及第二页三项实际效果仍未完成。完整A7 IV色彩匹配仍待研究。
+Updated: 2026-11-15. The current baseline is the r15 halation upgrade: independent parameters and five-point curve saving for FL/FL2/FL3, post-capture grain 0–9 and positive/negative halation −9...+9 are wired in. For full-frame 3:2 JPEG L, the three-level halation real shots, the persistent menu, shooting and playback, and restoring a negative value after restart passed acceptance; see the [halation record](docs/fl3-film-controls.md) and the [in-camera menu module](docs/native-creative-look.md). The next priorities are reducing the roughly 23–25 second halation processing time and adding tests for grain combined with halation, other JPEG sizes and continuous shooting; live grain/halation, RAW and the actual effect of the three items on the second page are still not done. A complete A7 IV color match still awaits research.
 
-下方保留早期开发路线与当时状态，已完成项的最新证据以上述r15记录为准；不将旧版本描述当作当前刷入基线。后续用户已选择颗粒、光晕采用拍后处理，这两项直接处理JPEG编码前源图，不解码后再次压缩JPEG。
+The early development roadmap and the status at that time are kept below; the latest evidence for completed items is the r15 record above, and descriptions of older versions are not to be treated as the currently flashed baseline. The user has since chosen post-capture processing for grain and halation; these two process the source image before JPEG encoding directly, and do not decode and then recompress a JPEG.
 
-目标：先在 Mac 上实现独立的胶片风格处理，再研究 A7M3 4.04 的机内接入。最终希望照片直出应用自定义算法。2026-11-11 用户明确要求剩余三项在实时取景时也生效；本次不采用拍后 JPEG 再编码替代。视频仍单独评估。首版可复用 RAW 解码与基础处理，不重写整套 Sony ISP。
+Goal: first implement standalone film-look processing on the Mac, then research in-camera integration on the A7M3 4.04. Ultimately the hope is that photos straight out of the camera have the custom algorithm applied. On 2026-11-11 the user explicitly required the remaining three items to take effect in live view as well; post-capture JPEG re-encoding is not used as a substitute this time. Movies are still evaluated separately. The first version can reuse RAW decoding and basic processing and does not rewrite the whole Sony ISP.
 
-## 已有基线
+## Existing baseline
 
-- [x] `main` 的 `40c39e9` 已包含「复古衣橱」v3：菜单入口、名称、重新进入时的定位、原厂参数调用与持久化。
-- [x] 本机已完成断电重启、屏幕验收，以及文件、运行代码和 +1、−1、−1 参数回读。
-- [x] 已有 ARM/QEMU 组件测试、增量写入、前置内容检查、回读和恢复流程。
+- [x] `40c39e9` on `main` already contains "Retro Wardrobe" v3: menu entry, name, positioning on re-entry, stock parameter calls and persistence.
+- [x] On this camera a power-off restart, on-screen acceptance, and readback of the files, the running code and the +1, −1, −1 parameters have been completed.
+- [x] ARM/QEMU component tests, incremental write, precondition content checks, readback and restore flows already exist.
 
-复古衣橱使用原厂第 3 槽的中性配方。另有维护接口加载的 FL 近似 LUT 试用，未加入颗粒或光晕；尚未验证机内图像缓冲区。现有 QEMU 不模拟 Sony 传感器或 ISP，也不能用来证明真实机身的处理速度。
+Retro Wardrobe uses the neutral recipe of stock slot 3. There is also a trial of the FL approximation LUT loaded through the maintenance interface, with no grain or halation added; the in-camera image buffers have not yet been verified. The existing QEMU does not emulate the Sony sensor or ISP, and cannot be used to prove the processing speed of a real camera body.
 
-## 下次从这里开始
+## Start here next time
 
-- [x] 双拍摄表固定 FL 模块写入及完整回读通过；冷启动后驻留模块、保存设置及源表一致，用户确认开关可见差异。尚未取回新版对照 JPEG 或分别验收 sRGB、Adobe RGB。
-- [x] 五项色彩滑杆接入表 1/2，分别处理两种源表编码；增强默认 FL，验证完整范围、取消、关闭、失败回滚及模拟重启恢复，r5 单模块写入和完整回读通过。
-- [x] r5 冷启动和对比度 −9／+9 实拍获用户确认；实际加载、两代保存记录和当前拍摄色表只读核对通过。
-- [ ] 分别补测高光、阴影、褪色、饱和度的实拍效果，以及 sRGB、Adobe RGB 与关闭恢复。
-- [x] 第二页锐度、锐度范围、清晰度可调可保存，用户确认重启保留；这不代表三项画面效果已实现。
-- [x] 建立 `feature/fl-and-style-icons` 分支，保留当前 v3 镜像、恢复包和验证记录。
-- [x] 定位扩展 Gamma 消息接口，原厂派发与打包代码通过 154 项 QEMU 检查。记录见 [机内色彩接口](docs/color-interface.md)。尚未确认表内容或最终照片输出。
-- [x] 找到 AV-CAM `0x40f0` 接收者和独立的 1025-u16 曲线采样器，执行原厂代码验证；见 [机内色彩接口](docs/color-interface.md)。
-- [x] 将原厂地址转交片段和状态打包函数在夹具中连接，覆盖开关、覆盖条件和地址复制；没有证明完整调用链、色彩表读取或照片应用，见同一文档的 `gamma_route.py` 测试。
-- [x] 找到原厂 5×9×9 LUT 生成、选择和寄存器写入路径；读取已有真机 BK4 中的源表，完成原厂机器码组件测试，见 [原厂 3D LUT](docs/native-3dlut.md)。尚未确认颜色编码或 JPEG 应用。
-- [x] 27 字节 LUT 诊断变化在真机写入、回读和恢复通过；用户报告色彩变化，已取回对比照片。自动白平衡和光线变化使这组照片不适合精确颜色标定。
-- [x] 生成有界 FL 近似机内表并加载，1115 字节变化回读一致；已有 Mac 恢复命令，尚未取回本版 FL 成片。
-- [x] 在独立 QEMU 模型里实现与创意风格同级的「创意外观 → FL（实验版）」、八项调节和实际模拟像素变化；这不是原厂固件菜单，不能直接烧录。
-- [x] 实现并写入原生 r3 菜单模块：五项色彩调节、双槽配置保存、按钮成功反馈；重启后用户完成机身操作，配置和实际 LUT 回读一致。
-- [x] 定位原厂单参数锐度请求，真机 −3 / +3 独立回读、恢复 −1，保留原风格槽；尚未接入菜单，见[三项空间调节](docs/native-spatial-controls.md)。
-- [x] 实现独立 C 空间滤波内核，Mac ASan/UBSan 与 ARM/QEMU 通过 12,250 个对照案例；尚未接入机身照片缓冲区。
-- [x] 实现临时元数据记录器与精确恢复。v3 实拍记录到 7 次小尺寸图像调用，JPEG 编码入口未调用；v4 照片组装和写入入口各命中一次，均已解除。尚未取得可处理的完整照片像素；详见[空间调节记录](docs/native-spatial-controls.md)。
-- [x] 回读并解除 v5 完整描述及 v6 调用期有界采样器。写入端主图区域含 JPEG 标记，不能直接作为未压缩亮度平面；所有临时钩子已恢复。
-- [ ] 按用户选择继续研究实时接口，分别确认取景与成片的处理入口；不把拍后再编码标为本次完成。
-- [x] 静态定位 YAP 同步/拍摄细节通路及低通源表；原厂选择器和寄存器打包通过 ARM 夹具，实际硬件滤波仍未验证。
-- [x] 用户确认 YAP 两字节诊断下取景、拍照、回放正常；显式恢复原表 `1,1`，直接回读与完整 BK4 一致。r3 固件未更新。
-- [x] 用原厂 Tag2010 读写夹具核对记录位置；本轮 JPEG 记录低通 `0,0`，此前照片记录 `1,1`。新增离线照片参数解析器；这不是像素效果验证。
-- [ ] 沿当前 `0x30017 + 0x38 = 0` 对应的旧版实时分支继续定位；新版 SYNC 计算不能直接作为取景已生效的证据。确认低通滤波响应及五档映射。
-- [ ] 完成锐度菜单绑定、异步确认、关闭及启动恢复；定位锐度范围、清晰度的实际照片处理入口。不能把仅能改动的菜单数字标为算法已实现。
-- [ ] 连接扩展指针与实际曲线消费者，确认非零指针来源、地址空间、生命周期及最终 JPEG 作用；确认后再做只读导出。
-- [ ] 优先追踪 3D LUT 选择字节、颜色编码和独立表加载；保留 `0x30004`–`0x30007` 原厂数据，先证明自制表如何独立启用和恢复。
-- [ ] 准备有使用权限的 RAW/JPEG 测试照片及目标效果参考，固定一套测试输入。
-- [x] Mac 命令行原型：矩阵、明暗曲线、分色相调整、3D LUT，输出结果、前后对比和耗时；见 [FL 本地算法](docs/fl-look.md)。目前只支持已解码的 8 位 sRGB 图片。
+- [x] The fixed FL module with dual shooting tables was written and fully read back; after a cold boot the resident module, saved settings and source tables are consistent, and the user confirmed a visible difference when toggling. The new version's comparison JPEGs have not been retrieved, and sRGB and Adobe RGB have not been accepted separately.
+- [x] The five color sliders are wired to tables 1/2, handling the two source table encodings separately; the default FL was strengthened, the full range, cancel, turning off, failure rollback and simulated restart recovery were verified, and the r5 single-module write and complete readback passed.
+- [x] The r5 cold boot and Contrast −9/+9 real shots were confirmed by the user; read-only checks of the actual load, the two generations of saved records and the current shooting color table passed.
+- [ ] Add separate real-shot tests of the effects of Highlights, Shadows, Fade and Saturation, as well as sRGB, Adobe RGB and restoring on turn-off.
+- [x] Sharpness, Sharpness Range and Clarity on the second page can be adjusted and saved, and the user confirmed they are retained across restart; this does not mean the picture effects of the three items have been implemented.
+- [x] Created the `feature/fl-and-style-icons` branch, keeping the current v3 image, restore package and validation records.
+- [x] Located the extended Gamma message interface; the stock dispatch and packing code passed 154 QEMU checks. For the record see [In-camera color interface](docs/color-interface.md). The table contents and the final photo output have not been confirmed.
+- [x] Found the AV-CAM `0x40f0` receiver and the separate 1025-u16 curve sampler, and verified them by executing stock code; see [In-camera color interface](docs/color-interface.md).
+- [x] Connected the stock address hand-off fragment and the state packing function in a fixture, covering the switch, the override condition and the address copy; the complete call chain, color table read or application to photos has not been proven; see the `gamma_route.py` test in the same document.
+- [x] Found the stock 5×9×9 LUT generation, selection and register write paths; read the source tables from an existing real-camera BK4 and completed the stock machine-code component tests; see [Stock 3D LUT](docs/native-3dlut.md). The color encoding and application to JPEG have not been confirmed.
+- [x] The 27-byte LUT diagnostic change passed write, readback and restore on the real camera; the user reported a color change and the comparison photos have been retrieved. Auto white balance and changing light make this set of photos unsuitable for precise color calibration.
+- [x] Generated and loaded a bounded FL approximation in-camera table; the 1115-byte change read back identical; a Mac restore command exists, and finished photos from this FL version have not been retrieved.
+- [x] Implemented in the standalone QEMU model "Creative Look → FL Experimental" at the same level as Creative Style, with eight adjustments and actual simulated pixel changes; this is not a stock firmware menu and cannot be flashed directly.
+- [x] Implemented and wrote the native r3 menu module: five color adjustments, dual-slot configuration saving and button success feedback; after restart the user completed the camera body operations, and the configuration and actual LUT readback are consistent.
+- [x] Located the stock single-parameter sharpness request; on the real camera −3 / +3 were read back independently and −1 restored, keeping the original style slot; it has not been wired into the menu; see [the three spatial adjustments](docs/native-spatial-controls.md).
+- [x] Implemented a standalone C spatial filter kernel; Mac ASan/UBSan and ARM/QEMU passed 12,250 comparison cases; it has not been connected to the camera body's photo buffer.
+- [x] Implemented a temporary metadata recorder and exact restore. The v3 real shot recorded 7 small-size image calls, and the JPEG encode entry was not called; in v4 the photo assembly and write entries were each hit once, and both have been unhooked. Complete processable photo pixels have not yet been obtained; for details see the [spatial adjustment record](docs/native-spatial-controls.md).
+- [x] Read back and removed the v5 complete description and the v6 call-time bounded sampler. The main image area on the write side contains JPEG markers and cannot be used directly as an uncompressed luma plane; all temporary hooks have been restored.
+- [ ] Continue researching the live interface as the user chose, confirming the processing entry points for live view and for the finished photo separately; post-capture re-encoding is not marked as done for this round.
+- [x] Statically located the YAP sync/shooting detail path and the low-pass source table; the stock selector and register packing passed the ARM fixture, and the actual hardware filtering is still unverified.
+- [x] The user confirmed that live view, shooting and playback are normal under the YAP two-byte diagnostic; the original table `1,1` was explicitly restored, and the direct readback matches the complete BK4. The r3 firmware was not updated.
+- [x] Checked the record location with the stock Tag2010 read/write fixture; the JPEG of this round records low-pass `0,0`, and earlier photos record `1,1`. Added an offline photo parameter parser; this is not a pixel-effect verification.
+- [ ] Continue locating along the older live branch corresponding to the current `0x30017 + 0x38 = 0`; the newer SYNC computation cannot be used directly as evidence that live view is affected. Confirm the low-pass filter response and the five-level mapping.
+- [ ] Complete the sharpness menu binding, asynchronous confirmation, turning off and boot recovery; locate the actual photo processing entry points for Sharpness Range and Clarity. A menu number that can merely be changed must not be marked as an implemented algorithm.
+- [ ] Connect the extended pointer to the actual curve consumer, and confirm the source of the nonzero pointer, the address space, the lifetime and the effect on the final JPEG; only after confirming do a read-only export.
+- [ ] Prioritize tracing the 3D LUT selection byte, the color encoding and independent table loading; keep the stock data of `0x30004`–`0x30007`, and first prove how a custom table can be enabled and restored independently.
+- [ ] Prepare RAW/JPEG test photos with usage rights and target-effect references, and fix one set of test inputs.
+- [x] Mac command-line prototype: matrix, tone curve, per-hue adjustment, 3D LUT, outputting the result, a before/after comparison and timing; see [FL local algorithm](docs/fl-look.md). Currently only already-decoded 8-bit sRGB images are supported.
 
-## P0：电脑上的完整风格算法
+## P0: complete look algorithm on the computer
 
-- [ ] 明确风格目标：肤色、衣料颜色、高光过渡、暗部和颗粒表现；记录可接受的偏色与细节变化。
-- [ ] 选择并锁定 RAW 解码/基础处理依赖，例如 LibRaw；记录版本和许可证。
-- [x] 明确桌面算法各阶段的 sRGB/D65、线性或非线性编码、范围与输出；RAW/机身缓冲区仍待确认。
-- [x] 实现基础曝光、色彩矩阵和明暗曲线；接受已解码 sRGB，不重复 RAW 白平衡。
-- [x] 生成、导出并应用自制 3D LUT，明确 sRGB 输入输出及三线性插值；任意外部 LUT 导入尚未实现。
-- [ ] 分别实现亮度相关颗粒和高光光晕；这些空间或随机效果不能只靠普通 3D LUT 完成。
-- [x] 使用独立的 `recipes/fl-inspired-v0.json` 配置算法；现有复古衣橱菜单和原厂配方不参与此算法。
-- [ ] 建立固定测试集：肤色、彩色衣料、细纹理、高光、暗部、不同 ISO 和白平衡。颗粒测试固定随机种子。
-- [ ] 检查关闭效果时的输出一致性、渐变断层、颜色溢出、细节损失，以及峰值内存和处理耗时。
+- [ ] Define the look targets: skin tones, fabric colors, highlight roll-off, dark tones and grain rendering; record the acceptable color casts and detail changes.
+- [ ] Choose and pin the RAW decoding/basic processing dependency, for example LibRaw; record the version and license.
+- [x] Defined the sRGB/D65, linear or nonlinear encoding, range and output of each stage of the desktop algorithm; RAW/camera body buffers still need to be confirmed.
+- [x] Implemented basic exposure, color matrix and tone curve; accepts already-decoded sRGB and does not repeat RAW white balance.
+- [x] Generate, export and apply a custom 3D LUT, with sRGB input/output and trilinear interpolation defined; importing arbitrary external LUTs is not yet implemented.
+- [ ] Implement luminance-dependent grain and highlight halation separately; these spatial or random effects cannot be done with an ordinary 3D LUT alone.
+- [x] The algorithm is configured with the standalone `recipes/fl-inspired-v0.json`; the existing Retro Wardrobe menu and stock recipes do not take part in this algorithm.
+- [ ] Build a fixed test set: skin tones, colored fabric, fine texture, highlights, dark tones, different ISOs and white balances. Grain tests use a fixed random seed.
+- [ ] Check output consistency when the effect is off, gradient banding, color overflow, detail loss, and peak memory and processing time.
 
-验收：同一输入和配置可重复生成结果，能够解释每个模块的作用；保留可比较的基准图与数值检查结果。此阶段只证明算法效果，不证明能在机身运行。
+Acceptance: the same input and configuration reproducibly produce the same result, and the role of each module can be explained; comparable baseline images and numeric check results are kept. This stage only proves the algorithm's effect, not that it can run in the camera body.
 
-## P1：机内图像处理入口研究
+## P1: research on in-camera image processing entry points
 
-- [ ] 以本机 4.04 的精确文件散列为基准，记录库、进程和调用链；每项发现标注「静态推测 / 运行观察 / 实拍验证」。
-- [ ] 从已定位的原厂创意风格参数请求继续追踪，查找色彩矩阵、曲线或查找表及其加载过程。确认数据语义后再考虑修改。
-- [ ] 追踪静态照片到 JPEG 编码的路径，寻找可访问的 RGB/YUV 缓冲区；分别记录预览、回放与最终照片路径。
-- [ ] 确认候选缓冲区的像素格式、位深、尺寸、行跨度、平面布局、色彩空间、所有权、生命周期和同步要求。
-- [ ] 先用只读方式导出一张候选帧，核对方向、颜色、尺寸和拍摄内容，排除缩略图或预览帧误认。
-- [ ] 评估两条接入路线：复用已确认的原厂可配置处理模块；或访问图像后执行自定义软件处理。
-- [ ] 若只能获取已编码 JPEG，记录为「拍后再处理」路线，评估再次压缩的影响，不标记为 JPEG 编码前接入。
+- [ ] Using the exact file hashes of this camera's 4.04 as the baseline, record the libraries, processes and call chains; label each finding "static inference / runtime observation / real-shot verification".
+- [ ] Continue tracing from the already located stock Creative Style parameter request, looking for the color matrix, curve or lookup table and how it is loaded. Consider modification only after the data semantics are confirmed.
+- [ ] Trace the path from still photo to JPEG encoding, looking for accessible RGB/YUV buffers; record the preview, playback and final photo paths separately.
+- [ ] Confirm the candidate buffer's pixel format, bit depth, dimensions, stride, plane layout, color space, ownership, lifetime and synchronization requirements.
+- [ ] First export one candidate frame read-only and check orientation, color, dimensions and the photographed content, ruling out mistaking a thumbnail or preview frame for it.
+- [ ] Evaluate two integration routes: reusing a confirmed stock configurable processing module; or accessing the image and then running custom software processing.
+- [ ] If only the already-encoded JPEG can be obtained, record it as the "post-capture reprocessing" route, evaluate the impact of recompression, and do not mark it as integration before JPEG encoding.
 
-验收：能明确说明图像来自哪里、何时可读写、修改后进入哪个输出。能执行代码、修改菜单或写入文件，均不代表已经接入 ISP。
+Acceptance: it can be stated clearly where the image comes from, when it is readable and writable, and which output it enters after modification. Being able to execute code, modify menus or write files does not mean the ISP has been reached.
 
-## P2：ARM 与真机最小像素实验
+## P2: ARM and real-camera minimal pixel experiment
 
-依赖：P0 有稳定参考实现，P1 有已确认的图像访问路径。
+Dependencies: P0 has a stable reference implementation, and P1 has a confirmed image access path.
 
-- [ ] 将最小算法编译为适合目标运行环境的 ARM 模块，核对 ABI、运行库和所需指令集。
-- [ ] 在 QEMU 中用固定图片比较 ARM 与 Mac 输出，定义数值误差范围；检查边界尺寸、行跨度和缓冲区越界。
-- [ ] 测量真实机身可用内存和执行耗时，按需要采用分块处理；不从 QEMU 推算实时性能。
-- [ ] 先在运行内存中试验简单、易识别的色彩变换，保留原图并另存结果，确认改变的是最终照片像素。
-- [ ] 再逐项接入曲线、LUT、颗粒和光晕，每次保留处理前后样本和可复现配置。
-- [ ] 确认失败时能停止处理并保留原始照片，再评估与拍摄流程的集成。
+- [ ] Compile the minimal algorithm as an ARM module suited to the target runtime environment, and check the ABI, runtime library and required instruction set.
+- [ ] Compare ARM and Mac output in QEMU with fixed images and define the numeric error bounds; check boundary sizes, stride and buffer overruns.
+- [ ] Measure the available memory and execution time on the real camera body, and use tiled processing as needed; do not extrapolate real-time performance from QEMU.
+- [ ] First try a simple, easily recognizable color transform in running memory, keeping the original image and saving the result separately, to confirm that what changes is the final photo's pixels.
+- [ ] Then wire in the curve, LUT, grain and halation one by one, each time keeping before/after samples and a reproducible configuration.
+- [ ] Confirm that on failure the processing can be stopped and the original photo kept, then evaluate integration with the shooting flow.
 
-验收：真机输出出现预期像素变化，与桌面参考结果可比较；关闭算法能返回预期原输出，耗时和内存有实测记录。
+Acceptance: the real-camera output shows the expected pixel changes and is comparable with the desktop reference result; turning the algorithm off returns the expected original output, and there are measured records of time and memory.
 
-## P3：菜单集成、持久化与发布
+## P3: menu integration, persistence and release
 
-- [x] 在原厂 UI 中新增与「创意风格」同级的「创意外观」，接入 FL 和五项 LUT 调节；自有 ARM 驻留模块与独立 QEMU 模型分别构建。
-- [ ] 补齐第二页三项空间调节的真实处理，再验收全部八项。
-- [x] 为算法实现独立版本、启用状态、配方及双槽保存配置。
-- [ ] 接入选择、退出、再次进入和重启后的显示逻辑；保留原厂风格切换能力。
-- [ ] 新版本以已验证的 v3 状态为前置基线生成增量包。现有 `creative-identity` 仅用于 v2 → v3，不重复套用。
-- [ ] 生成精确恢复包，完成前置内容拒绝、写入、回读、故障回滚和文件系统检查。
-- [ ] 验收断电重启、单张/连续拍摄、RAW+JPEG、回放、文件完整性，以及对曝光和对焦流程的影响。
-- [ ] 更新文档，分别记录算法效果、机内接入、性能和持久化的验证状态；只发布源码、配置与可公开的样本。
+- [x] Added "Creative Look" to the stock UI at the same level as "Creative Style", wired to FL and the five LUT adjustments; the custom ARM resident module and the standalone QEMU model are built separately.
+- [ ] Fill in real processing for the three spatial adjustments on the second page, then accept all eight items.
+- [x] Implemented an independent version, enable state, recipe and dual-slot saved configuration for the algorithm.
+- [ ] Wire in the display logic for selection, exit, re-entry and after restart; keep the ability to switch stock styles.
+- [ ] New versions generate incremental packages with the verified v3 state as the precondition baseline. The existing `creative-identity` is only for v2 → v3 and is not applied again.
+- [ ] Generate an exact restore package, and complete precondition-content rejection, write, readback, failure rollback and file system check.
+- [ ] Accept power-off restart, single/continuous shooting, RAW+JPEG, playback, file integrity, and the impact on the exposure and focus flows.
+- [ ] Update the documentation, recording the verification status of algorithm effect, in-camera integration, performance and persistence separately; publish only source code, configuration and samples that can be made public.
 
-## P4：实时取景（三项必需）与视频（另行评估）
+## P4: live view (the three items are required) and movies (evaluated separately)
 
-- [ ] 并行核实取景和静态照片处理路径；视频单独定位。
-- [ ] 测量帧率、延迟、温升和长时间稳定性，检查随机颗粒的帧间表现。
-- [ ] 根据实际硬件接口验证三项实时效果；尚无法实时运行时保持未完成状态，不以拍后处理替代。
+- [ ] Verify the live view and still photo processing paths in parallel; locate movies separately.
+- [ ] Measure frame rate, latency, temperature rise and long-duration stability, and check the frame-to-frame behavior of random grain.
+- [ ] Verify the three live effects against the actual hardware interface; while they cannot yet run live, keep them in the not-done state and do not substitute post-capture processing.
 
-## 继续工作时的资料
+## Materials for continuing the work
 
-- [扩展 Gamma 接口、证据边界及一条命令复现](docs/color-interface.md)
-- [FL 桌面算法、LUT 构建与快速测试](docs/fl-look.md)
-- [原生创意外观、真实功能边界及当前安装记录](docs/native-creative-look.md)
-- [第二页空间调节源码、锐度真机实验与未完成接入](docs/native-spatial-controls.md)
-- [RW 图标修复及本地构建流程](docs/style-icons.md)
-- [当前创意风格实现与验证记录](docs/creative-style.md)
-- [本地更新与恢复流程](docs/updater.md)
-- [LibRaw 数据及处理接口](https://www.libraw.org/docs/API-datastruct.html)
-- [Sony-PMCA-RE：代码执行与服务模式研究](https://github.com/ma1co/Sony-PMCA-RE)
-- [fwtool：固件解包支持](https://github.com/ma1co/fwtool.py)
+- [Extended Gamma interface, evidence limits and one-command reproduction](docs/color-interface.md)
+- [FL desktop algorithm, LUT build and quick tests](docs/fl-look.md)
+- [Native Creative Look, real feature limits and current installation record](docs/native-creative-look.md)
+- [Second-page spatial adjustment source code, on-camera sharpness experiment and unfinished integration](docs/native-spatial-controls.md)
+- [RW icon fix and local build flow](docs/style-icons.md)
+- [Current Creative Style implementation and validation record](docs/creative-style.md)
+- [Local update and restore flow](docs/updater.md)
+- [LibRaw data and processing interfaces](https://www.libraw.org/docs/API-datastruct.html)
+- [Sony-PMCA-RE: code execution and service mode research](https://github.com/ma1co/Sony-PMCA-RE)
+- [fwtool: firmware unpacking support](https://github.com/ma1co/fwtool.py)
 
-固件、机身设置、分区镜像、未授权公开的照片和实验日志保留在本地忽略目录 `.lab/`。公开研究的其他机型接口，需要重新验证后才能用于 A7M3。
+Firmware, camera body settings, partition images, photos not authorized for publication and experiment logs are kept in the local ignored directory `.lab/`. Publicly researched interfaces of other models need to be re-verified before they can be used on the A7M3.

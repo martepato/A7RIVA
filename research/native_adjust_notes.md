@@ -97,7 +97,7 @@ mode uses `NA_MODE == 8`. Callbacks happen before stored value/cursor updates.
 Persistence and loading saved state are the integration's responsibility.
 
 `native_adjust_add_save(tree, 0x0204eaab)` optionally appends the fourth row of
-the second page before attachment or cloning. The stock resource is 保存 / Save.
+the second page before attachment or cloning. The stock resource is Save (`保存`).
 It uses kind 2, execution 4, process `0x7009`, no children and no scalar value.
 The integration must bind the original manager execution callback separately.
 Calling it twice, using a missing title, or modifying an attached tree fails.

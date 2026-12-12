@@ -1,20 +1,20 @@
-# 真机 FL 近似试用版
+# Real-camera FL approximation trial version
 
-后续机内菜单集成及当前安装状态见 [真机创意外观模块](native-creative-look.md)。本页保留早期由 Mac 加载 LUT 的试验流程。
+For the later in-camera menu integration and the current installation status see the [real-camera Creative Look module](native-creative-look.md). This page keeps the early experimental flow in which the Mac loads the LUT.
 
-2026-11-11 早期试验：`native-fl-inspired-v0` 已通过维护接口加载到本机 ILCE-7M3 4.04，直接读取和完整 BK4 快照均与候选表一致。**该试用版本由 Mac 开关机内色彩表，不包含真机「创意外观」菜单或八项调节。** 不是 A7 IV 原厂 FL，也不要求首版完全匹配其颜色。
+Early experiment on 2026-11-11: `native-fl-inspired-v0` was loaded through the maintenance interface onto this project's ILCE-7M3 4.04, and both the direct read and the complete BK4 snapshot match the candidate table. **In this trial version the Mac switches the in-camera color table; it does not include the real-camera "Creative Look" menu or the eight adjustments.** It is not the A7 IV stock FL, and the first version is not required to match its colors exactly.
 
-## 现在怎么用
+## How to use it now
 
-等待相机存取灯熄灭后拔 USB，保持开机及当前拍摄风格，正常拍摄、回放 JPEG。无需寻找新的 FL 菜单。首轮仅验证当前拍摄模式，视频、其他风格、连拍和长时间使用尚未验收。
+Wait for the camera's access lamp to go out and then unplug USB; keep the camera powered on and in the current shooting style, and shoot and play back JPEGs normally. There is no need to look for a new FL menu. The first round only verified the current shooting mode; movies, other styles, continuous shooting and long-duration use have not been accepted.
 
-这一版替换原厂表 0 的内容，所以使用同一张表的模式可能共同受影响；它还没有独立启用状态。原有 RW 菜单、图标和 +1、−1、−1 配方没有修改。
+This version replaces the content of stock table 0, so modes using the same table may be affected together; it does not yet have an independent enable state. The existing RW menu, icons and the +1, −1, −1 recipe were not modified.
 
-没有发送 `saveBackup` 持久保存命令。**断电后是否保留未验证，也不能假设重启一定自动还原。** 关闭效果应使用下面的恢复命令。
+No `saveBackup` persistent save command was sent. **Whether it is retained after power loss is unverified, and it also cannot be assumed that a restart always reverts it automatically.** To turn the effect off, use the restore command below.
 
-## 快速构建、加载、恢复
+## Quick build, load and restore
 
-使用 Python 3、原有 ARM GNU/QEMU 环境和已经配置好的 UTM/PMCA USB 通道。固件、设置及结果都留在 `.lab/`，不要提交。
+Use Python 3, the existing ARM GNU/QEMU environment and the already configured UTM/PMCA USB channel. Firmware, settings and results all stay in `.lab/`; do not commit them.
 
 ```sh
 python3 a7m3.py lut-snapshot
@@ -31,23 +31,23 @@ python3 a7m3.py fl-status
 python3 a7m3.py fl-restore --write-device
 ```
 
-准备包必须从实验前的原厂 LUT 快照构建，不能拿已启用 FL 的快照叠加构建。每次换配方使用新目录。构建自动执行原厂机器码 QEMU 测试；加载前检查源码、配方、输入、ELF、日志及候选设置散列，并核对机身内部版本和四张表的前值。恢复包应始终保留。
+The prepared package must be built from the stock LUT snapshot taken before the experiment; it cannot be built on top of a snapshot with FL already enabled. Use a new directory each time the recipe changes. The build automatically runs the stock machine-code QEMU tests; before loading it checks the hashes of the source, recipe, inputs, ELF, logs and candidate settings, and verifies the camera body's internal version and the previous values of the four tables. The restore package should always be kept.
 
-`fl-apply` 只写属性 `0x30004`；接口传输完整 1280 字节，本次其中 1115 字节不同，末尾 65 字节不变。其他三张 LUT 必须与原厂备份一致。每次写入前先落盘保存当前完整 BK4 和事务日志；写入失败或回读不一致时尝试恢复原值。未知前值会停止操作，不盲目覆盖。USB 完全中断时仍可能需要重新连接后运行恢复。
+`fl-apply` writes only property `0x30004`; the interface transfers the complete 1280 bytes, of which 1115 bytes differ this time and the final 65 bytes are unchanged. The other three LUTs must match the stock backup. Before every write the current complete BK4 and the transaction log are first saved to disk; on a write failure or a readback mismatch it attempts to restore the original values. An unknown previous value stops the operation; nothing is overwritten blindly. If USB is interrupted completely, it may still be necessary to reconnect and run the restore.
 
-## 近似算法与边界
+## Approximation algorithm and limits
 
-`research/native_fl.py` 使用原有 `recipes/fl-inspired-v0.json`：明暗曲线、色彩矩阵、整体降饱和及绿/青/蓝方向的分色相调整。每个原厂节点先按原厂 SD 分支中的非线性色度坐标展开，再在假设的显示 RGB 模型里计算配方增量，最后压回机内 5×9×9、三平面格式。
+`research/native_fl.py` uses the existing `recipes/fl-inspired-v0.json`: tone curve, color matrix, overall desaturation and per-hue adjustments in the green/cyan/blue directions. Each stock node is first expanded according to the nonlinear chroma coordinates in the stock SD branch, the recipe delta is then computed in an assumed display RGB model, and finally the result is compressed back into the in-camera 5×9×9, three-plane format.
 
-色彩空间使用 Rec.709 类 Y/Cb/Cr 与显示 RGB 的实验解释；原厂压缩/展开函数已经执行验证，但整个 ISP 的颜色空间、传递函数和硬件插值尚未测定。它不是精确的 sRGB Cube 到 Sony LUT 转换器。超出 RGB 色域的节点只加配方增量，不把 RGB 裁剪误差写入原厂校准表。
+The color space uses an experimental interpretation of Rec.709-like Y/Cb/Cr and display RGB; the stock compress/expand functions have been executed and verified, but the color space, transfer function and hardware interpolation of the whole ISP have not been measured. It is not an exact sRGB Cube to Sony LUT converter. Nodes outside the RGB gamut only receive the recipe delta, and RGB clipping error is not written into the stock calibration table.
 
-本版混合强度 0.65；每节点相对原厂值的最大增量分别为 8、12、12 个代码单位，最终范围限制为 −64…63。强度零返回逐字节相同的原厂表。没有加入锐化、清晰度、颗粒或光晕，也没有把 RAW 文件当作 RGB 修改。
+The blend strength of this version is 0.65; the maximum per-node deltas relative to the stock values are 8, 12 and 12 code units respectively, and the final range is limited to −64...63. Strength zero returns a stock table that is byte-for-byte identical. No sharpening, clarity, grain or halation was added, and RAW files were not modified as if they were RGB.
 
-## 已有证据
+## Existing evidence
 
-- 原厂代码：103,680 个节点打包检查、180 个生成/复制检查、512 个选择器检查、8 段寄存器 RAM 复制，以及 8,194 个色度压缩/展开检查通过。QEMU 不模拟 Sony ISP。
-- 主机检查：5 项近似算法测试、8 项事务及故障恢复测试通过；用真实 BK4 作为离线输入，加载/恢复往返后完整文件一致，检查了全部 26,642 个属性。这部分使用假相机，不是 USB 写入。
-- 真机诊断：先只改变 27 个色度数据字节。用户报告拍照时看到颜色变化；已取回基准和诊断 JPEG。两次拍摄间隔较长且使用自动白平衡，不能用它们精确标定颜色。诊断表随后已恢复并回读一致。
-- 真机 FL v0：1115 字节的候选变化已经加载，四张表的直接读取与完整快照核对通过。尚未取回本版 FL 的成片，不把用户的“那 ok 了”当成完整画质或重启验收。
+- Stock code: 103,680 node packing checks, 180 generate/copy checks, 512 selector checks, 8 register RAM segment copies and 8,194 chroma compress/expand checks passed. QEMU does not emulate the Sony ISP.
+- Host checks: 5 approximation algorithm tests and 8 transaction and failure-recovery tests passed; with a real BK4 as offline input, the complete file is identical after a load/restore round trip, and all 26,642 properties were checked. This part uses a fake camera and is not a USB write.
+- Real-camera diagnostic: first only 27 chroma data bytes were changed. The user reported seeing a color change when shooting; the baseline and diagnostic JPEGs have been retrieved. The two shots were taken a long time apart and used auto white balance, so they cannot be used to calibrate color precisely. The diagnostic table was subsequently restored and read back identical.
+- Real-camera FL v0: the 1115-byte candidate change has been loaded, and the direct read of the four tables and the complete snapshot check passed. Finished photos from this FL version have not yet been retrieved, and the user's "that's ok then" is not treated as complete image-quality or restart acceptance.
 
-后续优先补齐：本版 JPEG 实拍、Mac 关闭后的正常色彩确认、机内同级菜单和独立开关、独立表存储、八项调节，以及断电保存。保留“复古衣橱”的独立菜单与原有参数行为。
+Next priorities to fill in: real JPEG shots with this version, confirmation of normal color after turning it off from the Mac, an in-camera same-level menu and independent switch, independent table storage, the eight adjustments, and persistence across power loss. Keep the independent menu and existing parameter behavior of "Retro Wardrobe".

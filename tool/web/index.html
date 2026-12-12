@@ -1,47 +1,47 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sony A7M3 Tool</title><link rel="stylesheet" href="/style.css"></head>
 <body>
-<header><div><span class="brand">α</span><strong>A7M3 <span class="thin">Tool</span></strong><span class="tag">v0.01</span></div><div class="top-right"><span id="connection">正在连接本地服务…</span><button id="quit" class="quiet">退出工具</button></div></header>
+<header><div><span class="brand">α</span><strong>A7M3 <span class="thin">Tool</span></strong><span class="tag">v0.01</span></div><div class="top-right"><span id="connection">Connecting to the local service...</span><button id="quit" class="quiet">Quit tool</button></div></header>
 <div class="shell">
-<aside><p class="eyebrow">工作区</p><nav aria-label="工具页面">
-<button data-page="recipes" class="nav active" aria-current="page">01　配方与 SD 卡</button>
-<button data-page="package" class="nav">02　完整包校验</button>
-<button data-page="install" class="nav">03　原厂首次安装</button>
-</nav><div class="aside-note"><span class="dot"></span>仅在本机运行<p>文件与配方不上传。<br>适用于 Windows / macOS / Linux。</p></div></aside>
+<aside><p class="eyebrow">Workspace</p><nav aria-label="Tool pages">
+<button data-page="recipes" class="nav active" aria-current="page">01&nbsp; Recipes and SD card</button>
+<button data-page="package" class="nav">02&nbsp; Full package verification</button>
+<button data-page="install" class="nav">03&nbsp; Stock first install</button>
+</nav><div class="aside-note"><span class="dot"></span>Runs on this computer only<p>Files and recipes are not uploaded.<br>For Windows / macOS / Linux.</p></div></aside>
 <main>
 <section id="recipes" class="page">
-<div class="heading"><div><p class="eyebrow">CREATIVE LOOK LIBRARY</p><h1>把喜欢的配色，带进相机。</h1><p class="subtitle">选配方 → 复制到 SD 卡 → 机内确认导入。需先装好项目的「创意外观」功能。</p></div></div>
-<div class="notice">配方管理可正常使用。原厂首次安装后端为实验候选，尚未经原厂机验收；请看「原厂首次安装」。</div>
-<div class="card sd"><div><h2>01 / 选择 SD 卡</h2><p>相机大容量存储接电脑时，不要同时分配给 UTM。也可使用读卡器。</p></div>
-<div class="row"><label for="card-path" class="sr-only">SD 卡根目录</label><input id="card-path" list="card-options" placeholder="自动扫描，或填写 E:\ / /Volumes/Untitled"><datalist id="card-options"></datalist><button id="scan">扫描</button><button id="read-card">查看卡上配方</button></div><div id="card-list" class="card-list"></div></div>
-<div class="library-layout"><div class="card library"><div class="section-top"><h2>02 / 选择配方</h2><button id="add-files">添加 .a7look</button><input id="recipe-files" type="file" accept=".a7look" multiple hidden></div>
-<p class="muted">内置六套基础配方与六套胶片配方。点击名称查看或编辑参数。</p><div class="row"><button id="all" class="quiet">全选</button><button id="none" class="quiet">清空选择</button><span id="selection" class="muted">已选 0 个</span></div><div id="recipe-list"></div></div>
-<div class="card editor"><p class="eyebrow">RECIPE EDITOR</p><h2 id="editor-title">选择一份配方</h2><p id="editor-empty" class="muted">点击左侧配方名称，即可查看、编辑并另存为新的风格。这里是参数编辑，不是照片效果预览。</p>
-<form id="editor-form" hidden><div class="form-grid"><label>显示名称<input id="look-name" required maxlength="63"></label><label>文件名<input id="look-file" required></label><label>配方 ID<input id="look-id" required pattern="[a-z0-9][a-z0-9_-]{0,47}"></label><label>基础配色<select id="look-base"></select></label></div><p class="muted">另做新风格时，请使用新的 ID 和文件名；改名不会改变基础配色算法。</p><div id="parameters" class="parameters"></div>
-<p class="muted small">颗粒 / 光晕 / 暗角仅拍后 JPEG 生效；锐度、锐度范围、清晰度的画面效果尚未验证。</p>
-<div class="row"><button type="submit">应用到待复制列表</button><button type="button" id="download-recipe">另存配方</button></div><p class="muted small">编辑只影响当前工具会话。保存到电脑或复制到卡后才会保留。</p></form></div></div>
-<div class="copy-bar"><div><strong>03 / 复制并核对</strong><p>同名不同内容会停止；不删除卡上的照片或旧配方。</p></div><button id="copy" class="primary">复制所选到 SD 卡</button></div>
+<div class="heading"><div><p class="eyebrow">CREATIVE LOOK LIBRARY</p><h1>Bring the colors you like into the camera.</h1><p class="subtitle">Pick recipes → copy to the SD card → confirm the import in the camera. The project's "Creative Look" feature must already be installed.</p></div></div>
+<div class="notice">Recipe management works normally. The stock first-install backend is an experimental candidate that has not been accepted on a stock camera; see "Stock first install".</div>
+<div class="card sd"><div><h2>01 / Select the SD card</h2><p>When the camera is connected to the computer as mass storage, do not assign it to UTM at the same time. A card reader also works.</p></div>
+<div class="row"><label for="card-path" class="sr-only">SD card root directory</label><input id="card-path" list="card-options" placeholder="Scanned automatically, or enter E:\ / /Volumes/Untitled"><datalist id="card-options"></datalist><button id="scan">Scan</button><button id="read-card">View recipes on card</button></div><div id="card-list" class="card-list"></div></div>
+<div class="library-layout"><div class="card library"><div class="section-top"><h2>02 / Select recipes</h2><button id="add-files">Add .a7look</button><input id="recipe-files" type="file" accept=".a7look" multiple hidden></div>
+<p class="muted">Six base recipes and six film recipes are built in. Click a name to view or edit its parameters.</p><div class="row"><button id="all" class="quiet">Select all</button><button id="none" class="quiet">Clear selection</button><span id="selection" class="muted">0 selected</span></div><div id="recipe-list"></div></div>
+<div class="card editor"><p class="eyebrow">RECIPE EDITOR</p><h2 id="editor-title">Select a recipe</h2><p id="editor-empty" class="muted">Click a recipe name on the left to view it, edit it and save it as a new look. This is a parameter editor, not a photo effect preview.</p>
+<form id="editor-form" hidden><div class="form-grid"><label>Display name<input id="look-name" required maxlength="63"></label><label>File name<input id="look-file" required></label><label>Recipe ID<input id="look-id" required pattern="[a-z0-9][a-z0-9_-]{0,47}"></label><label>Base color<select id="look-base"></select></label></div><p class="muted">When making a new look, use a new ID and file name; renaming does not change the base color algorithm.</p><div id="parameters" class="parameters"></div>
+<p class="muted small">Grain / Halation / Vignette only take effect on post-capture JPEG; the image effect of Sharpness, Sharpness Range and Clarity has not been verified.</p>
+<div class="row"><button type="submit">Apply to copy list</button><button type="button" id="download-recipe">Save recipe as</button></div><p class="muted small">Edits only affect the current tool session. They are kept only after saving to the computer or copying to the card.</p></form></div></div>
+<div class="copy-bar"><div><strong>03 / Copy and verify</strong><p>A file with the same name but different content stops the copy; photos and old recipes on the card are not deleted.</p></div><button id="copy" class="primary">Copy selected to SD card</button></div>
 </section>
-<section id="package" class="page" hidden><p class="eyebrow">PACKAGE INSPECTOR</p><h1>核对完整功能包。</h1><p class="subtitle">选择 Sony_A7M3-v0.01.zip，检查整个 ZIP、清单和模块内容。不执行包内脚本。</p>
-<div class="card"><h2>本地 ZIP</h2><input id="package-file" type="file" accept=".zip"><label class="block">发布页提供的 SHA-256（可选）<input id="expected-hash" placeholder="64 位十六进制；填写后同时验证 ZIP 外部校验值"></label><button id="verify-package" class="primary">校验完整包</button><p class="muted">包内校验只能证明内部一致性；请从项目 Release 下载并比对发布页校验值。</p></div>
+<section id="package" class="page" hidden><p class="eyebrow">PACKAGE INSPECTOR</p><h1>Verify the full feature package.</h1><p class="subtitle">Select Sony_A7M3-v0.01.zip to check the whole ZIP, the manifest and the module contents. Scripts inside the package are not executed.</p>
+<div class="card"><h2>Local ZIP</h2><input id="package-file" type="file" accept=".zip"><label class="block">SHA-256 from the release page (optional)<input id="expected-hash" placeholder="64 hex digits; when entered, the external ZIP checksum is verified too"></label><button id="verify-package" class="primary">Verify full package</button><p class="muted">Checksums inside the package only prove internal consistency; download from the project Release and compare against the checksum on the release page.</p></div>
 <div id="package-result" class="card" hidden></div></section>
-<section id="install" class="page" hidden><p class="eyebrow">SETUP GUIDE</p><h1>先安装功能，再自由导入。</h1><p class="subtitle">区分机身固件安装与 SD 配方导入，避免把复制完成误认为刷机完成。</p>
-<div class="card"><h2>纯原厂 ILCE-7M3 4.04 · 实验候选</h2><p id="install-reason"></p>
-<p class="notice">只接受匹配的纯原厂机。已安装项目功能的相机会在前像检查时停止。当前相机与 Windows USB 实物链路尚未验收，可能出现无法启动；已有备份也不保证可恢复。请勿把这个实验候选作为稳定版分发。</p>
-<p>操作顺序：选专用候选包 → 读取并备份 → 核对结果 → 单独确认写入 → 断电验收。普通 v0.01 ZIP 不适用于此入口。</p>
-<label class="block">首次安装候选 ZIP<input id="install-file" type="file" accept=".zip"></label>
-<label class="block">候选包 SHA-256（必填）<input id="install-hash" placeholder="与候选包同时提供的 64 位校验值"></label>
-<label class="block"><input type="checkbox" id="install-ack"> 我了解这是真实写入实验候选，尚未经原厂机验收</label>
-<label class="block"><input type="checkbox" id="install-switch"> 允许将所连接相机从大容量存储切换到服务模式（Windows / Linux）</label>
-<p id="usb-deps" class="muted"></p><button id="install-prepare">读取机身并备份</button>
-<pre id="install-status" class="package-details">未连接相机。启动工具不会自动扫描或切换 USB。</pre>
-<label class="block">备份通过后输入「安装到原厂 4.04」<input id="install-confirm-text" placeholder="安装到原厂 4.04"></label>
-<div class="row"><button id="install-confirm" disabled>确认写入全部功能</button><button id="install-cancel" disabled>取消本次安装</button></div>
-<p class="muted">Windows 需要两个 USB 模式的兼容驱动。Mac 当前只支持已通过 UTM 交回 Mac 的服务模式设备。保存写入时不要退出工具；发生错误会停止，不自动重试。</p></div>
-<div class="card"><h2>机内已有「从 SD 卡导入」</h2><ol class="steps"><li>相机设为「大容量存储」，用 Micro-USB 接电脑；Mac 暂不分配给 UTM。</li><li>在「配方与 SD 卡」选卡根目录、选配方，点击「复制所选到 SD 卡」，等回读完成。</li><li>Windows 在资源管理器、Mac 在 Finder、Linux 在文件管理器中安全推出。等存取灯熄灭后拔 USB。</li><li>MENU → 拍摄设置 1 → 第 14 页 → 同级「从 SD 卡导入」。左右选文件，确认导入，等「完成」。</li><li>进入「创意外观」，选择新增风格；调整后保存 → 确认。拍 JPEG 并回放，重启检查保留。</li></ol><p class="muted">卡根目录最多列 32 份配方；机内最多 16 个自定义外观（满额实机尚未逐项验证）。重复 ID 不能直接覆盖；需要时从机内删除旧自定义项后重新导入。</p></div>
-<div class="card"><h2>找不到卡 / 连接失败</h2><p>先确认电脑能在文件管理器里打开 SD 卡。如果已把 USB 分配给 UTM，请先释放，再按需重新插线。只有 USB 设备名、没有存储卷时，本工具无法复制文件。</p><p>不要选择 PMHOME 或电脑系统盘。选择包含 DCIM 的存储卡根目录；扫描不到时可手动填路径。GUI 不会自动改 USB 驱动或接管虚拟机。</p></div></section>
-<section class="card activity"><div class="section-top"><h2>操作记录</h2><button id="export-log" class="quiet">导出记录</button></div><pre id="log" role="log" aria-live="polite">等待操作。</pre></section>
-</main></div><div id="busy" hidden role="status">正在处理，请保持连接…</div>
+<section id="install" class="page" hidden><p class="eyebrow">SETUP GUIDE</p><h1>Install the feature first, then import freely.</h1><p class="subtitle">Keep camera firmware installation and SD recipe import apart, so a finished copy is not mistaken for a finished flash.</p>
+<div class="card"><h2>Pure stock ILCE-7M3 4.04 · experimental candidate</h2><p id="install-reason"></p>
+<p class="notice">Only a matching pure stock camera is accepted. A camera with the project feature already installed stops at the pre-image check. The current camera and the Windows USB real-hardware path have not been accepted; the camera may fail to boot, and an existing backup does not guarantee recovery. Do not distribute this experimental candidate as a stable release.</p>
+<p>Order of operations: select the dedicated candidate package → read and back up → check the result → confirm the write separately → power-cycle acceptance. The ordinary v0.01 ZIP does not apply to this entry.</p>
+<label class="block">First-install candidate ZIP<input id="install-file" type="file" accept=".zip"></label>
+<label class="block">Candidate package SHA-256 (required)<input id="install-hash" placeholder="The 64-digit checksum provided together with the candidate package"></label>
+<label class="block"><input type="checkbox" id="install-ack"> I understand this is an experimental candidate that performs real writes and has not been accepted on a stock camera</label>
+<label class="block"><input type="checkbox" id="install-switch"> Allow switching the connected camera from mass storage to service mode (Windows / Linux)</label>
+<p id="usb-deps" class="muted"></p><button id="install-prepare">Read camera body and back up</button>
+<pre id="install-status" class="package-details">No camera connected. Starting the tool does not scan or switch USB automatically.</pre>
+<label class="block">After the backup passes, type "Install to stock 4.04"<input id="install-confirm-text" placeholder="Install to stock 4.04"></label>
+<div class="row"><button id="install-confirm" disabled>Confirm writing all features</button><button id="install-cancel" disabled>Cancel this install</button></div>
+<p class="muted">Windows needs compatible drivers for both USB modes. Mac currently supports only a service-mode device already handed back to the Mac through UTM. Do not quit the tool while it is writing; it stops on any error and does not retry automatically.</p></div>
+<div class="card"><h2>Camera already has "Import from SD card"</h2><ol class="steps"><li>Set the camera to "Mass Storage" and connect it to the computer with Micro-USB; on Mac, do not assign it to UTM for now.</li><li>In "Recipes and SD card", select the card root directory and the recipes, click "Copy selected to SD card", and wait for the readback to complete.</li><li>Safely eject in Explorer on Windows, Finder on Mac, or the file manager on Linux. Unplug USB after the access lamp goes out.</li><li>MENU → Camera Settings 1 → page 14 → "Import from SD card" at the same level. Pick a file with left/right, confirm the import, and wait for "Complete".</li><li>Enter "Creative Look" and select the newly added look; after adjusting, Save → Confirm. Shoot a JPEG and play it back, then restart to check it is retained.</li></ol><p class="muted">The card root directory lists at most 32 recipes; the camera holds at most 16 custom looks (the full count has not been verified item by item on a real camera). A duplicate ID cannot be overwritten directly; if needed, delete the old custom item in the camera and import again.</p></div>
+<div class="card"><h2>Card not found / connection failed</h2><p>First confirm that the computer can open the SD card in the file manager. If USB has been assigned to UTM, release it first, then replug the cable if needed. When there is only a USB device name and no storage volume, this tool cannot copy files.</p><p>Do not select PMHOME or the computer system disk. Select the card root directory that contains DCIM; if scanning does not find it, enter the path manually. The GUI does not change USB drivers or take over the virtual machine automatically.</p></div></section>
+<section class="card activity"><div class="section-top"><h2>Activity log</h2><button id="export-log" class="quiet">Export log</button></div><pre id="log" role="log" aria-live="polite">Waiting for an action.</pre></section>
+</main></div><div id="busy" hidden role="status">Working, keep the connection...</div>
 <script src="/app.js"></script></body></html>

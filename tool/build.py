@@ -69,7 +69,7 @@ def main():
         target=folder/'installer';target.mkdir()
         (target/'Sony_A7M3-Stock404-Experimental.zip').write_bytes(installer)
         (target/'SHA256.txt').write_text(hashlib.sha256(installer).hexdigest()+'\n')
-        shutil.copy2(ROOT/'docs/stock-first-install.md',target/'开发与验证范围.md')
+        shutil.copy2(ROOT/'docs/stock-first-install.md',target/'development-and-verification-scope.md')
     with tempfile.TemporaryDirectory(prefix='a7m3-tool-') as temp:
         work = Path(temp)
         source = work/'Sony_A7M3-Tool'

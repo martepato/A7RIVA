@@ -1,8 +1,8 @@
-# 原厂内核启动实验
+# Stock kernel boot experiment
 
-这里的 QEMU 实验板实现了部分 RAM 映射、中断、定时器、串口和一个用于显示测试图的 LCD。原厂更新模式内核能启动诊断 Shell；主固件已进入 init，随后在 eMMC 初始化阶段失败。它没有完整模拟 Sony 的存储控制器、取景、显示和按键硬件。要操作菜单请使用[独立界面模型](../docs/ui.md)。
+The QEMU experimental board here implements part of the RAM map, interrupts, timers, a serial port and an LCD used to display a test image. The stock update-mode kernel can boot to a diagnostic shell; the main firmware gets into init and then fails at the eMMC initialization stage. It does not fully emulate Sony's storage controller, live view, display and key hardware. To operate menus use the [standalone interface model](../docs/ui.md).
 
-将 `a7m3-qemu.patch` 应用于 [QEMU 11.1.3](https://www.qemu.org/download/) 的源码根目录。macOS 可以另外应用 `cocoa-retina-fit.patch`，修复初次打开时 Retina 缩放没有正确匹配帧缓冲的问题。构建 `arm-softmmu`，按需启用 Cocoa、Pixman、PNG 和系统 libfdt。
+Apply `a7m3-qemu.patch` to the source root of [QEMU 11.1.3](https://www.qemu.org/download/). On macOS you can additionally apply `cocoa-retina-fit.patch`, which fixes Retina scaling not matching the framebuffer correctly when first opened. Build `arm-softmmu`, enabling Cocoa, Pixman, PNG and the system libfdt as needed.
 
 ```sh
 git apply /path/to/Sony_A7M3/boot-lab/a7m3-qemu.patch
@@ -11,11 +11,11 @@ git apply /path/to/Sony_A7M3/boot-lab/cocoa-retina-fit.patch
 ninja -C build
 ```
 
-回到仓库根目录，准备 [本地解包目录](../docs/updater.md#1-准备本地资料) 后运行：
+Go back to the repository root, prepare the [local unpacked directory](../docs/updater.md#1-prepare-local-materials), and then run:
 
 ```sh
 python boot-lab/run-camera.py updater --firmware "$A7M3_FIRMWARE_ROOT" \
   --qemu /path/to/qemu/build/qemu-system-arm
 ```
 
-加 `--show-boot-logo` 可用本地资源显示静态启动图，需要 ImageMagick；改成 `main` 可观察主固件引导。脚本不连接宿主磁盘、网络或相机。实验运行文件默认在 `.lab/run-*`。
+Adding `--show-boot-logo` displays a static boot image from local resources and requires ImageMagick; changing to `main` lets you observe the main firmware boot. The script does not connect to host disks, the network or a camera. Experiment run files are in `.lab/run-*` by default.

@@ -44,15 +44,15 @@ def main():
         commit = os.environ['GITHUB_SHA']
         run = os.environ['GITHUB_RUN_ID']
         note = f'''\n\n{marker}
-## 跨平台中文 GUI 工具
+## Cross-platform GUI tool
 
-新增 Windows x64、macOS Apple Silicon、Linux x64 独立工具包（含 Python），以及三平台共用的源码运行包。解压全部文件后按包内 README 启动。
+Adds standalone tool packages for Windows x64, macOS Apple Silicon and Linux x64 (Python included), plus a source package shared by all three platforms. Extract all files, then start it as described in the README inside the package.
 
-功能：12 份配方、16 参数编辑与另存、SD 卡复制及完整回读、完整功能 ZIP 校验、中文操作指南。**GUI 未接入固件刷写后端，不是原厂 4.04 首次安装器。** 复制配方需机身已有「从 SD 卡导入」入口。
+Features: 12 recipes, editing and saving of 16 parameters, SD card copy with full readback, full feature ZIP verification, and an operation guide. **The GUI is not connected to a firmware flashing backend and is not a stock 4.04 first installer.** Copying recipes requires that the camera body already has the "Import from SD card" entry.
 
-[README](https://github.com/{repo}/blob/{commit}/tool/README.md) · [三平台构建和启动／复制／回读测试](https://github.com/{repo}/actions/runs/{run})
+[README](https://github.com/{repo}/blob/{commit}/tool/README.md) · [Three-platform build and start/copy/readback tests](https://github.com/{repo}/actions/runs/{run})
 
-工具源码：`{commit}`。这里只追加电脑工具附件；上述固件附件、固件源码提交和 v0.01 标签保持原状。工具校验值见 `Sony_A7M3-Tool-SHA256SUMS.txt`。
+Tool source: `{commit}`. Only the computer tool assets are added here; the firmware assets, firmware source commit and v0.01 tag above are unchanged. Tool checksums are in `Sony_A7M3-Tool-SHA256SUMS.txt`.
 '''
         notes = out/'notes.md'; notes.write_text(body+note,encoding='utf-8')
         subprocess.run(['gh','release','edit','v0.01','--repo',repo,'--notes-file',str(notes)],check=True)

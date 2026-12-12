@@ -1,104 +1,104 @@
 # Sony A7M3 Tool · v0.01
 
-Windows、macOS、Linux 共用的中文 GUI，放在仓库 `tool/`。启动后自动打开本机浏览器窗口，不需要登录、不上传文件。源码版的配方管理只需 Python 3.10+；实验刷写另需 USB 库与对应平台连接环境，见下文。
+A GUI shared by Windows, macOS and Linux, located in the repository's `tool/`. On start it automatically opens a browser window on this computer; no login, no file uploads. For recipe management the source version only needs Python 3.10+; experimental flashing additionally needs the USB libraries and the connection environment for the platform, see below.
 
-**开发版已接入真实的原厂 4.04 实验安装后端。** 包含逐机备份、模块/语言暂存、图标/配置/加载器激活、WBI 处理和完整回读。原厂机首次安装和 Windows USB 实物尚未验收，不能当作稳定刷机器。旧 v0.01 完整包不适用此入口；需专用 `Sony_A7M3-Stock404-Experimental.zip`。此前发布的 GUI 仍是配方管理版，不代表已获得这里的新能力。
+**The development version is connected to a real experimental stock 4.04 install backend.** It includes per-camera backup, module/language staging, icon/config/loader activation, WBI handling and full readback. First install on a stock camera and Windows USB on real hardware have not been accepted; it must not be treated as a stable flasher. The old v0.01 full package does not apply to this entry; the dedicated `Sony_A7M3-Stock404-Experimental.zip` is required. The previously released GUI is still the recipe-management version and does not have the new capabilities described here.
 
-本轮开发没有连接或修改现有改装相机。含候选的构建包在 `installer/` 内附专用 ZIP 和 SHA256；不含该目录时只提供 GUI，需要另取匹配候选。
+This round of development did not connect to or modify the existing modified camera. A build that includes the candidate ships the dedicated ZIP and its SHA256 in `installer/`; without that directory only the GUI is provided and a matching candidate must be obtained separately.
 
-## 原厂首次安装实验入口
+## Experimental stock first-install entry
 
-1. 原生工具包已带 Python/USB 库；源码包需先运行 `python -m pip install -r requirements-usb.txt`。配方管理不需要这些额外库。
-2. **Windows**：使用 libusb 服务模式接口。普通读卡驱动不能完成服务模式切换。按 [Sony-PMCA-RE 上游服务模式说明](https://github.com/ma1co/Sony-PMCA-RE/blob/master/pmca/commands/usb.py) 为 `054C:0C02`（大容量）及之后出现的 `054C:0336`（Sony USB Device）配置接口驱动；上游说明使用 libusb-win32。两个模式分别需要匹配驱动，不能仅凭资源管理器能读 SD 卡判断完成。只处理这两个 Sony 设备，不能替换 USB 控制器或其他磁盘的驱动。本工具不自动安装驱动；当前 Windows 驱动组合仍待实物验收。libusb 的 Windows 限制见[官方说明](https://github.com/libusb/libusb/wiki/Windows)。
-3. **Mac**：现有 UTM 切换链路尚未集成到新 GUI 的大容量入口。先由已有实验环境切到服务模式，再从 UTM 释放给 Mac；GUI 仅接收已经在 Mac 上的 `054C:0336`。不能让 UTM 和 GUI 同时占用。没有这套环境的普通 Mac 用户暂时不能直接首次安装。
-4. 在「原厂首次安装」选择专用候选 ZIP，填写同包的完整 SHA-256，阅读实验说明。Windows/Linux 如需从大容量模式切换，勾选切换选项。只接一台相机。
-5. 点「读取机身并备份」。工具核对机型、内部版本、五份原厂文件，拒绝已装模块或项目配置的相机；保存本机原文件、BK4 设置与 WBI 前像。此步会执行只读检查载荷，不写入固件。
-6. 备份通过后会显示 `ready` 和电脑备份路径。此时可以取消；只有输入「安装到原厂 4.04」并点击确认后才会写入。10 分钟内没有确认会结束会话。备份默认保存在当前用户 `Documents/A7M3 Tool Backups/`，含个人机身数据，不要公开上传。
-7. 写入顺序：再次检查前像 → 暂存模块/语言 → 图标 → 配置 → 加载器 → 本机 WBI 快照处理 → 全部回读。若已有有效的 WBI 头，只绑定本次读出的 1024 字节前像，清除前 512 字节，核对相邻 512 字节不变。已是空头则跳过写入。
-8. `awaiting-cold-boot` 只表示写入及回读通过。仍需在机身完成断电启动、菜单、SD 导入、保存、JPEG L/M/S 和再次断电保留验收；软件不会自动把它标为首装验收通过。
+1. The native tool packages already include Python and the USB libraries; for the source package first run `python -m pip install -r requirements-usb.txt`. Recipe management does not need these extra libraries.
+2. **Windows**: uses the libusb service-mode interface. The ordinary card-reader driver cannot complete the switch to service mode. Following the [Sony-PMCA-RE upstream service-mode notes](https://github.com/ma1co/Sony-PMCA-RE/blob/master/pmca/commands/usb.py), configure interface drivers for `054C:0C02` (mass storage) and for `054C:0336` (Sony USB Device), which appears afterwards; the upstream notes use libusb-win32. Each of the two modes needs a matching driver; being able to read the SD card in Explorer does not show the setup is complete. Handle only these two Sony devices; do not replace the driver of a USB controller or of other disks. This tool does not install drivers automatically; the current Windows driver combination still awaits acceptance on real hardware. For the Windows limitations of libusb see the [official notes](https://github.com/libusb/libusb/wiki/Windows).
+3. **Mac**: the existing UTM switching path is not yet integrated into the new GUI's mass-storage entry. First switch to service mode from the existing experimental environment, then release the device from UTM to the Mac; the GUI only accepts a `054C:0336` that is already on the Mac. UTM and the GUI must not hold it at the same time. Ordinary Mac users without this environment cannot do a first install directly for now.
+4. In "Stock first install", select the dedicated candidate ZIP, enter the full SHA-256 from the same package, and read the experimental notice. On Windows/Linux, check the switch option if a switch from mass storage mode is needed. Connect only one camera.
+5. Click "Read camera body and back up". The tool checks the model, the internal version and the five stock files, and refuses cameras that already have the module or the project configuration installed; it saves this camera's original files, BK4 settings and WBI pre-image. This step runs a read-only check payload and does not write firmware.
+6. After the backup passes, `ready` and the backup path on the computer are shown. You can cancel at this point; nothing is written until you type "Install to stock 4.04" and click confirm. The session ends if there is no confirmation within 10 minutes. Backups are saved by default in the current user's `Documents/A7M3 Tool Backups/`; they contain personal camera body data, do not upload them publicly.
+7. Write order: check the pre-images again → stage module/language → icons → config → loader → handle this camera's WBI snapshot → read everything back. If a valid WBI header is present, only the 1024-byte pre-image read this time is bound, the first 512 bytes are cleared, and the adjacent 512 bytes are verified unchanged. If the header is already empty the write is skipped.
+8. `awaiting-cold-boot` only means the writes and readbacks passed. Acceptance of power-cycle boot, menu, SD import, save, JPEG L/M/S and retention after another power cycle still has to be done on the camera body; the software does not automatically mark it as first-install accepted.
 
-错误会显示 `error`，保留本次备份、写入意图和各阶段报告。不要反复点击重试、清除安装日志或套用历史升级包。某个阶段的失败恢复不意味着整套首次安装已回到原厂；当前 GUI 尚未提供整套断电中断恢复。实验安装可能导致无法启动，保存备份不能保证恢复。
+Errors are shown as `error`; this run's backup, write intent and per-stage reports are kept. Do not click retry repeatedly, clear the install log, or apply historical update packages. Failure recovery of one stage does not mean the whole first install has returned to stock; the current GUI does not yet provide recovery for the whole procedure after a power-loss interruption. An experimental install may leave the camera unable to boot, and saving a backup does not guarantee recovery.
 
-![中文工具界面](screenshot.jpg)
+![Tool interface (screenshot shows the Chinese UI)](screenshot.jpg)
 
-## 下载包怎么选
+## Which download to choose
 
-| 文件 | 使用方式 |
+| File | How to use |
 | --- | --- |
-| `Sony_A7M3-Tool.zip` | 三个平台共用的源码运行包，先安装 Python 3.10+ |
-| `Sony_A7M3-Tool-Windows-AMD64.zip` | Windows x64 独立运行包；解压全部文件，打开 `A7M3-Tool.exe` |
-| `Sony_A7M3-Tool-macOS-arm64.zip` | Apple Silicon Mac 独立运行包；解压全部文件，打开 `Start-macOS.command` |
-| `Sony_A7M3-Tool-macOS-x86_64.zip` | Intel Mac 独立运行包；同上 |
-| `Sony_A7M3-Tool-Linux-x86_64.zip` | Linux 独立运行包；运行 `./A7M3-Tool` |
+| `Sony_A7M3-Tool.zip` | Source package shared by the three platforms; install Python 3.10+ first |
+| `Sony_A7M3-Tool-Windows-AMD64.zip` | Standalone package for Windows x64; extract all files and open `A7M3-Tool.exe` |
+| `Sony_A7M3-Tool-macOS-arm64.zip` | Standalone package for Apple Silicon Macs; extract all files and open `Start-macOS.command` |
+| `Sony_A7M3-Tool-macOS-x86_64.zip` | Standalone package for Intel Macs; same as above |
+| `Sony_A7M3-Tool-Linux-x86_64.zip` | Standalone package for Linux; run `./A7M3-Tool` |
 
-原生包只在对应系统／架构完成构建后才会存在。`tool-gui.yml` 负责 Windows x64、Mac arm64 与 Linux x64 构建，Intel Mac 可在对应机器上构建。CI 配置存在不代表各平台已经验收；以 Actions 结果和发布附件为准。不把源码 ZIP 改名成 exe 或 app。
+A native package exists only after it has been built on the corresponding system/architecture. `tool-gui.yml` handles the Windows x64, Mac arm64 and Linux x64 builds; Intel Mac can be built on a matching machine. The existence of the CI configuration does not mean each platform has been accepted; go by the Actions results and the release assets. The source ZIP is not renamed to an exe or app.
 
-独立运行包包含 Python；不要只复制其中的可执行文件，`_internal` 等目录也要保留。包未做 Windows 商业签名或 Apple 公证；请核对项目来源和校验值，不要为运行它关闭系统安全保护。浏览器关闭后后台服务仍运行，退出请点右上角「退出工具」或在启动终端按 Ctrl+C。
+The standalone packages include Python; do not copy only the executable out of them, directories such as `_internal` must be kept too. The packages have no Windows commercial signature or Apple notarization; check the project source and the checksums, and do not turn off system security protections to run them. After the browser is closed the background service keeps running; to quit, click "Quit tool" at the top right or press Ctrl+C in the terminal it was started from.
 
-## 小白启动步骤
+## Getting started for beginners
 
-### Windows 源码运行包
+### Windows source package
 
-1. 从 [Python 官网](https://www.python.org/downloads/) 安装 Python 3.10 或更新版本，保留 Python Launcher。
-2. 将整个 `Sony_A7M3-Tool.zip` 解压到一个普通文件夹，不能直接在 ZIP 内运行。
-3. 双击 `Start-Windows.cmd`。默认浏览器会打开中文工具页面。
-4. 如果提示找不到 Python，可在该目录的终端运行 `py -3 app.py`。启动 GUI 和管理配方不需要管理员权限或替换 USB 驱动；实验安装的驱动要求另见上文。
+1. Install Python 3.10 or newer from the [Python website](https://www.python.org/downloads/), keeping the Python Launcher.
+2. Extract the whole `Sony_A7M3-Tool.zip` into an ordinary folder; it cannot be run directly from inside the ZIP.
+3. Double-click `Start-Windows.cmd`. The default browser opens the tool page.
+4. If it reports that Python cannot be found, run `py -3 app.py` in a terminal in that directory. Starting the GUI and managing recipes need neither administrator rights nor a replaced USB driver; for the driver requirements of the experimental install see above.
 
-### macOS 源码运行包
+### macOS source package
 
-1. 安装 Python 3.10+；macOS 自带的旧 Python 不一定满足要求。
-2. 解压全部文件，双击 `Start-macOS.command`。
-3. 如果脚本没有执行权限，在终端进入解压目录，运行 `sh Start-macOS.command`；也可以直接运行 `python3 app.py`。启动器会优先寻找 Homebrew 的 Python，再检查默认 Python。
+1. Install Python 3.10+; the old Python bundled with macOS does not necessarily meet the requirement.
+2. Extract all files and double-click `Start-macOS.command`.
+3. If the script has no execute permission, change to the extracted directory in a terminal and run `sh Start-macOS.command`; you can also run `python3 app.py` directly. The launcher looks for Homebrew's Python first, then checks the default Python.
 
-### Linux 源码运行包
+### Linux source package
 
-安装 Python 3.10+ 与桌面浏览器，解压后运行 `sh start-linux.sh`。无图形环境时可运行 `python3 app.py --no-browser`，用同一台电脑的浏览器打开终端打印的地址。工具只监听 `127.0.0.1`，不提供远程局域网服务。
+Install Python 3.10+ and a desktop browser, extract, and run `sh start-linux.sh`. Without a graphical environment you can run `python3 app.py --no-browser` and open the address printed in the terminal with a browser on the same computer. The tool listens only on `127.0.0.1` and provides no remote LAN service.
 
-## 已安装创意外观：复制配方到相机
+## Creative Look already installed: copying recipes to the camera
 
-1. 在相机选择「USB 连接 → 大容量存储」，用 Micro-USB 数据线接电脑；或把 SD 卡放入读卡器。Mac 这一步不要把相机分配给 UTM。
-2. 确认文件管理器能打开存储卡。在工具「配方与 SD 卡」点「扫描」，选择正确的卡根目录。扫描不到时手填，例如 Windows `E:\`、Mac `/Volumes/Untitled`、Linux `/media/用户名/卡名`。根目录应包含 `DCIM`、`AVF_INFO` 或 `PRIVATE`，不要选 `DCIM` 里面，也不要选 PMHOME。
-3. 勾选配方；也可以点「添加 .a7look」选择自己的文件。工具附六份基础配方和六份胶片配方。
-4. 点「复制所选到 SD 卡」，核对目标路径及文件列表，确认。工具先校验全部输入，再创建文件并执行完整回读。已有相同配方跳过；同名不同内容、不同文件但重复 ID 会停止，不自动覆盖。
-5. 等操作记录显示复制／回读完成，在系统文件管理器里**安全推出**，等存取灯熄灭后拔 USB。工具不会自动推出磁盘。
-6. 相机 MENU → 拍摄设置 1 → 第 14 页 → 与创意外观同级的「从 SD 卡导入」。左右选文件，确认文件名、确认导入，看到「完成」。
-7. 进入「创意外观」选择新增名称，调整后执行保存 → 确认。拍 JPEG 并回放，再重启检查保存。
+1. On the camera select "USB Connection → Mass Storage" and connect it to the computer with a Micro-USB data cable; or put the SD card into a card reader. On Mac, do not assign the camera to UTM for this step.
+2. Confirm the file manager can open the card. In the tool's "Recipes and SD card" click "Scan" and select the correct card root directory. If scanning finds nothing, enter it by hand, for example `E:\` on Windows, `/Volumes/Untitled` on Mac, `/media/<user>/<card name>` on Linux. The root directory should contain `DCIM`, `AVF_INFO` or `PRIVATE`; do not select the inside of `DCIM`, and do not select PMHOME.
+3. Check the recipes; you can also click "Add .a7look" to select your own files. The tool comes with six base recipes and six film recipes.
+4. Click "Copy selected to SD card", check the target path and the file list, and confirm. The tool validates all input first, then creates the files and performs a full readback. Identical recipes already present are skipped; same name with different content, or a different file with a duplicate ID, stops the copy and nothing is overwritten automatically.
+5. Wait for the activity log to show copy/readback complete, **safely eject** in the system file manager, and unplug USB after the access lamp goes out. The tool does not eject the disk automatically.
+6. Camera MENU → Camera Settings 1 → page 14 → "Import from SD card", at the same level as Creative Look. Pick a file with left/right, confirm the file name, confirm the import, and see "Complete".
+7. Enter "Creative Look", select the newly added name, and after adjusting run Save → Confirm. Shoot a JPEG and play it back, then restart to check it was saved.
 
-复制到 SD 卡和导入机身是两个步骤；修改卡上文件不会自动更新已经导入的机内风格。文件名任意，但扩展名须为 `.a7look`，内容须为 `A7FL-LOOK/1`，不能只改后缀。卡上列表最多 32 个配方、机内最多 16 个自定义外观（满额实机尚未逐项验收）。此工具不删除卡上文件，也不修改相机现有参数。
+Copying to the SD card and importing into the camera body are two steps; changing a file on the card does not automatically update a look already imported into the camera. The file name is arbitrary, but the extension must be `.a7look` and the content must be `A7FL-LOOK/1`; changing only the suffix is not enough. The card list holds at most 32 recipes and the camera at most 16 custom looks (the full count has not been accepted item by item on a real camera). This tool does not delete files on the card and does not modify the camera's existing parameters.
 
-## 编辑／分享新配方
+## Editing/sharing new recipes
 
-点击配方名称，右侧可编辑名称、稳定 ID、基础 FL 和全部 16 个参数。另做新风格时换一个 ID 与文件名，例如 `autumn-warm-02` 和 `Autumn-warm-02.a7look`；ID 限小写英文字母、数字、短横线、下划线，最多 48 字符。名称最多 63 个 UTF-8 字节，中文通常每字 3 字节。
+Click a recipe name; on the right you can edit the name, the stable ID, the base FL and all 16 parameters. When making a new look use a different ID and file name, for example `autumn-warm-02` and `Autumn-warm-02.a7look`; the ID is limited to lowercase English letters, digits, hyphens and underscores, at most 48 characters. The name is at most 63 UTF-8 bytes; Chinese characters usually take 3 bytes each.
 
-- 「应用到待复制列表」仅保留本次会话的编辑，之后勾选并复制到卡。
-- 「另存配方」由浏览器下载到电脑，可分享给其他已安装项目功能的用户。
-- 切换配方时遇到未应用编辑会提示；复制时若仍有未应用编辑会停止，避免复制旧值。
+- "Apply to copy list" only keeps the edits for this session; afterwards check the recipe and copy it to the card.
+- "Save recipe as" has the browser download it to the computer, so it can be shared with other users who have the project feature installed.
+- Switching recipes with unapplied edits prompts first; copying while there are still unapplied edits stops, to avoid copying old values.
 
-这里是参数编辑器，不提供照片效果预览。配方引用 FL～FL6 已有基础配色，不能导入新算法或任意 LUT。颗粒、正负光晕、正负暗角的已验证范围为全画幅 3:2 JPEG L/M/S，属于拍后处理，强效果可能增加保存时间。锐度、锐度范围、清晰度只确认调节和保存；不能据此承诺三项改变照片。内置胶片配方是近似风格，不承诺复刻品牌算法。
+This is a parameter editor and provides no photo effect preview. Recipes reference the existing base colors of FL to FL6; new algorithms or arbitrary LUTs cannot be imported. The verified range of grain, positive/negative halation and positive/negative vignette is full-frame 3:2 JPEG L/M/S; they are post-capture processing, and strong effects may increase the save time. For Sharpness, Sharpness Range and Clarity only adjusting and saving are confirmed; no promise can be made on that basis that the three change the photo. The built-in film recipes are approximate looks and do not promise to replicate brand algorithms.
 
-## 核对 v0.01 完整功能包
+## Verifying the v0.01 full feature package
 
-在「完整包校验」选择从 [项目 Release](https://github.com/robinshie/Sony_A7M3/releases/tag/v0.01) 下载的 `Sony_A7M3-v0.01.zip`，可填写发布页提供的 SHA-256，再点校验。
+In "Full package verification" select the `Sony_A7M3-v0.01.zip` downloaded from the [project Release](https://github.com/robinshie/Sony_A7M3/releases/tag/v0.01), optionally enter the SHA-256 given on the release page, then click verify.
 
-工具检查整个 ZIP 外部散列（填写时）、全部 `SHA256SUMS` 条目、清单模块的长度与散列，显示源码提交与依赖基线。不解压、不运行包内代码。包内自带的散列仅能证明内部一致性，不能代替来源验证。校验通过不代表与某台机身兼容，更不表示已经安装。
+The tool checks the external hash of the whole ZIP (when entered), all `SHA256SUMS` entries, and the length and hash of the module in the manifest, and shows the source commit and the required baseline. It does not extract or run code from the package. The hashes shipped inside the package only prove internal consistency and are no substitute for verifying the source. Passing verification does not mean compatibility with a particular camera body, let alone that anything has been installed.
 
-`Sony_A7M3-Tool.zip` 和旧 `Sony_A7M3-SD-Recipe-Tool.zip` 是电脑工具，不是固件完整包，因此不会通过此处的固件包格式检查。
+`Sony_A7M3-Tool.zip` and the old `Sony_A7M3-SD-Recipe-Tool.zip` are computer tools, not full firmware packages, so they do not pass the firmware package format check here.
 
-## 验证状态与仍需完成的工作
+## Verification status and work still to be done
 
-现有历史部署脚本绑定开发机精确前像、私有备份、加载器、菜单与验收证据，不能拿来给原厂机直接重放。GUI 不调用这些脚本，不改变它们的校验条件。
+The existing historical deployment scripts are bound to the development camera's exact pre-images, private backups, loader, menu and acceptance evidence, and cannot be replayed directly on a stock camera. The GUI does not call these scripts and does not change their check conditions.
 
-当前实验后端已具备真实 USB 会话及写入调用。仍需完成：
+The current experimental backend has a real USB session and write calls. Still to be done:
 
-1. Windows 实物的两个枚举模式、驱动组合与传输；Mac GUI 的 UTM 自动交接。
-2. Sony 内核中的映射/COW/资源读取行为，以及失败或断电后的整套恢复路径。
-3. 从纯原厂机冷启动后验证入口、SD 导入、保存、拍摄和再次断电保留。
+1. The two enumeration modes, driver combination and transfer on real Windows hardware; automatic UTM handover for the Mac GUI.
+2. Mapping/COW/resource read behavior in the Sony kernel, and the whole recovery path after a failure or power loss.
+3. Verifying the entry, SD import, save, shooting and retention after another power cycle following a cold boot of a pure stock camera.
 
-ARM Linux 的真实映射和文件写入已测通，挂载调用仍在测试环境中模拟；它不能替代 Sony 硬件验收。当前不能称为已验收的多平台首次刷机器。详细记录见仓库 `docs/stock-first-install.md`。
+Real mapping and file writes on ARM Linux have been tested end to end, while the mount calls are still simulated in the test environment; this cannot replace acceptance on Sony hardware. It cannot currently be called an accepted multi-platform first flasher. For the detailed record see `docs/stock-first-install.md` in the repository.
 
-## 开发、测试和打包
+## Development, testing and packaging
 
-从仓库根目录运行：
+Run from the repository root:
 
 ```sh
 python3 -m unittest discover -s tool -p 'test_*.py' -v
@@ -106,21 +106,21 @@ python3 tool/app.py
 python3 tool/build.py
 ```
 
-第三条生成 `dist/Sony_A7M3-Tool.zip` 和同名 `.sha256`，仅含公开代码、页面、说明和 12 份配方，不含照片、机身备份、Sony 原厂固件或虚拟机。运行包与仓库源码使用同一个配方解析器。
+The third command produces `dist/Sony_A7M3-Tool.zip` and a `.sha256` of the same name, containing only public code, pages, documentation and the 12 recipes, with no photos, camera body backups, Sony stock firmware or virtual machines. The package and the repository source use the same recipe parser.
 
-在目标系统构建独立运行包：
+Build a standalone package on the target system:
 
 ```sh
 python3 -m venv .venv-tool
-# 激活环境：Windows .venv-tool\Scripts\activate；Mac/Linux source .venv-tool/bin/activate
+# Activate the environment: Windows .venv-tool\Scripts\activate; Mac/Linux source .venv-tool/bin/activate
 python -m pip install 'pyinstaller>=6.10,<7'
 python tool/build.py --native
 ```
 
-输出为 `dist/Sony_A7M3-Tool-系统-架构.zip`。原生包需要在对应操作系统上构建，参见 [PyInstaller 构建说明](https://pyinstaller.org/en/stable/operating-mode.html)。GitHub Actions 的 `Build A7M3 GUI tool` 提供三系统构建、单元测试与产物上传；不会自动覆盖固件 Release。
+The output is `dist/Sony_A7M3-Tool-<system>-<architecture>.zip`. A native package has to be built on the corresponding operating system, see the [PyInstaller build notes](https://pyinstaller.org/en/stable/operating-mode.html). The GitHub Actions workflow `Build A7M3 GUI tool` provides the three-system builds, unit tests and artifact upload; it does not overwrite the firmware Release automatically.
 
-构建后执行 `python tool/smoke_bundle.py dist`，从新解压的原生包启动，检查随包配方、隔离目录复制与回读、正常退出。CI 同样执行这一步。Mac 本地已通过 19 项测试、源码 GUI 编辑→复制→回读、真实发布 ZIP 605 文件校验以及原生包启动。测试只写隔离目录，没有接触用户 SD 卡或刷写相机。
+After building run `python tool/smoke_bundle.py dist`; it starts from the freshly extracted native package and checks the bundled recipes, copy and readback in an isolated directory, and a clean exit. CI runs this step too. Locally on Mac, 19 tests, source GUI edit → copy → readback, verification of the 605 files of the real release ZIP, and native package startup have passed. The tests only write to isolated directories and did not touch a user SD card or flash a camera.
 
-HTTP 服务绑定回环地址，使用启动时随机令牌、Host 与 Origin 校验；只有工具窗口可以调用操作接口。配方文件名、参数、ZIP 路径与大小都做校验，不执行导入内容。操作记录只留在当前页面，点击「导出记录」才下载；分享前可自行检查其中的路径和配方名称。
+The HTTP service binds to the loopback address and uses a random token generated at start plus Host and Origin checks; only the tool window can call the operation endpoints. Recipe file names, parameters, ZIP paths and sizes are all validated, and imported content is not executed. The activity log stays only in the current page and is downloaded only when "Export log" is clicked; before sharing you can check the paths and recipe names in it yourself.
 
-测试覆盖：配方校验、重复及冲突、部分复制失败、卡上数量上限、完整回读、恶意 ZIP 路径／重复条目／软链接、哈希篡改、HTTP 授权与不存在刷写接口。当前设备上的 Windows/Linux USB 挂载实测、纯原厂首次安装不在这些离线测试结论内。
+Test coverage: recipe validation, duplicates and conflicts, partial copy failure, the on-card count limit, full readback, malicious ZIP paths/duplicate entries/symlinks, hash tampering, HTTP authorization and the absence of a flashing endpoint. Real Windows/Linux USB mount tests on the current device and a pure stock first install are outside the conclusions of these offline tests.

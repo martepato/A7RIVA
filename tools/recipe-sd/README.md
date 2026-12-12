@@ -1,23 +1,23 @@
-# Sony A7M3 SD 配方工具包
+# Sony A7M3 SD recipe toolkit
 
-适用于已有「从 SD 卡导入」菜单的相机。需要 Python 3.10+，无需安装额外库。本工具只将配方复制到 SD 卡，不安装固件。
+For cameras that already have the "Import from SD card" menu. Requires Python 3.10+; no extra libraries need to be installed. This tool only copies recipes to the SD card and does not install firmware.
 
-解压 ZIP，进入解压目录。用读卡器或相机的 USB 大容量存储模式连接 SD 卡，确认盘符或挂载路径。
+Extract the ZIP and enter the extracted directory. Connect the SD card with a card reader or the camera's USB mass storage mode, and confirm the drive letter or mount path.
 
-**Windows（PowerShell 或命令提示符）：**
+**Windows (PowerShell or Command Prompt):**
 
 ```powershell
 py -3 prepare_recipe_sd.py --sd E:/ recipes
 ```
 
-把 `E:/` 换成 SD 卡盘符。如果系统没有 `py`，试用 `python`。
+Replace `E:/` with the SD card's drive letter. If the system has no `py`, try `python`.
 
-**Mac（终端）：**
+**Mac (Terminal):**
 
 ```sh
 python3 prepare_recipe_sd.py --sd "/Volumes/Untitled" recipes
 ```
 
-将路径改为自己的 SD 卡挂载路径。也可以把命令末尾的 `recipes` 换成一个或多个 `.a7look` 文件。工具会检查格式，拒绝覆盖同名不同内容的文件，并回读核对新文件。
+Change the path to your own SD card mount path. You can also replace the trailing `recipes` in the command with one or more `.a7look` files. The tool checks the format, refuses to overwrite a file with the same name but different content, and reads back the new files to verify them.
 
-复制成功后安全弹出 SD 卡，在相机选「从 SD 卡导入」并确认，然后进入「创意外观」选择配方并保存。包内有六套胶片风格示例。
+After a successful copy, safely eject the SD card, choose "Import from SD card" on the camera and confirm, then enter "Creative Look" to select the recipe and save. The package contains six film-look example recipes.

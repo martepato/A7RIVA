@@ -14,7 +14,7 @@ Same input color chart and default adjustment values, simulated with the integra
 
 | What you want to do | Start here |
 | --- | --- |
-| Use the Windows/Mac/Linux Chinese GUI to edit recipes, copy to an SD card and verify the complete package; the development branch contains the experimental first-install entry | [Cross-platform A7M3 Tool and beginner steps](tool/README.md) |
+| Use the Windows/Mac/Linux GUI to edit recipes, copy to an SD card and verify the complete package; the development branch contains the experimental first-install entry | [Cross-platform A7M3 Tool and beginner steps](tool/README.md) |
 | Experimental backend for first install on stock 4.04, real activation, Windows USB and the remaining on-camera acceptance | [First-install candidate record (not yet accepted on a real camera)](docs/stock-first-install.md) |
 | View menus in QEMU, adjust the display and try changing titles | [QEMU menu experiment](docs/ui.md) |
 | Check the integrated edition, review the update flow, open QEMU and learn the official Sony update steps | [Operating steps and flowcharts](docs/release-workflow.md) |

@@ -2,7 +2,7 @@
 
 This is a standalone ARM interface model that uses the fonts, some icons, and layout data from the locally unpacked 4.04 firmware. The simulated LCD is **640×480**, defaults to Simplified Chinese, and can be switched to English. It covers six tabs, 38 pages, and the common main operation entry points; it does not run the stock Sony interface, and is not connected to a real camera, a real live-view sensor, a memory card, or a network.
 
-First prepare the tools and the local unpacked directory as described in [section 1 of the real-camera manual](updater.md#1-准备本地资料). Running only the menu lab requires no UTM, camera backup, or camera connection.
+First prepare the tools and the local unpacked directory as described in [section 1 of the real-camera manual](updater.md#1-prepare-local-materials). Running only the menu lab requires no UTM, camera backup, or camera connection.
 
 ```sh
 export A7M3_FIRMWARE_ROOT="$PWD/.lab/sony-4.04/firmware.tar_unpacked"

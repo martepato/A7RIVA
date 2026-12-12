@@ -4,7 +4,7 @@ Development and acceptance date: 2026-11-15. r16 has been persistently written, 
 
 ## Operation and scope
 
-Go to MENU → Camera Settings1 → page 14 → Creative Look. The third page adds "Vignette (Capture)" after "Grain (Capture)" and "Halation (Capture)", with Save last. Range −9...+9: negative values darken the four corners, positive values brighten the four corners, 0 turns it off. FL, FL2, and FL3 each save their own value; the Save → Confirm/Cancel → Complete flow is unchanged.
+Go to MENU → Camera Settings 1 → page 14 → Creative Look. The third page adds "Vignette (Capture)" after "Grain (Capture)" and "Halation (Capture)", with Save last. Range −9...+9: negative values darken the four corners, positive values brighten the four corners, 0 turns it off. FL, FL2, and FL3 each save their own value; the Save → Confirm/Cancel → Complete flow is unchanged.
 
 The currently verified scope is full-frame, 3:2, 6000×4000 JPEG L, processed before encoding. The vignette does not apply to live view or RAW. When testing the effect you can temporarily set grain and halation to 0 to observe the vignette on its own; the upgrade itself keeps existing settings.
 

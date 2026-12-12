@@ -12,7 +12,7 @@ python3 ui/play-fl.py --qemu /path/to/qemu-system-arm
 
 This rebuilds and opens the FL simulation interface. On a Mac you can point at a local QEMU that already has the Retina scaling fix; when `--qemu` is omitted, `A7M3_QEMU` or PATH is used. No camera connection is needed.
 
-The added location is **MENU → Camera Settings1 → page 12 → Creative Look → FL Experimental**. "Creative Look" and "Creative Style" are side-by-side items at the same level; FL is not in the Creative Style list. The original 13 styles and Retro Wardrobe remain in the original Creative Style.
+The added location is **MENU → Camera Settings 1 → page 12 → Creative Look → FL Experimental**. "Creative Look" and "Creative Style" are side-by-side items at the same level; FL is not in the Creative Style list. The original 13 styles and Retro Wardrobe remain in the original Creative Style.
 
 Fn also provides two separate cells, "Style" and "Look" (cells 11 and 12); the Picture Effect that used to be in cell 12 can still be reached from MENU. The added menu row splits the color page into two pages, and Picture Profile stays on page 13; the FL model has 39 pages in total, while the regular model still has 38.
 

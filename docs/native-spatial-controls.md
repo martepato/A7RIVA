@@ -1,188 +1,188 @@
-# 第二页三项空间调节
+# Three spatial adjustments on the second page
 
-更新：2026-11-12。**三项的设置功能已通过真机验收：都能调，保存并重启后数值保留。** 当前 r5 保留该能力；空间图像处理尚未接入，三项暂不改变取景和成片。最新发布命令及基线见[机内菜单模块](native-creative-look.md)。以下区分已执行的实验和仍缺少的接入工作。
+Updated: 2026-11-12. **The settings function of the three items has passed on-camera acceptance: all can be adjusted, and the values are retained after saving and rebooting.** The current r5 keeps this capability; spatial image processing has not been hooked in yet, so for now the three items do not change live view or final images. For the latest release commands and baseline see the [native menu module](native-creative-look.md). The following distinguishes the experiments already executed from the hookup work still missing.
 
-历史设置验证版使用独立构建目录。原生菜单夹具验证了第二页的锐度 −3…+3、锐度范围 1…5、清晰度 0…9、显式保存、取消和冷启动回显；单独调节三项不会写入 LUT。下面仅保留离线构建命令，不再用该历史版本覆盖当前 r5。
+The historical settings verification build uses a separate build directory. The native menu fixture verified the second page's Sharpness −3...+3, Sharpness Range 1...5, Clarity 0...9, explicit save, cancel, and display of the values after a cold boot; adjusting the three items alone does not write the LUT. Only the offline build command is kept below; this historical version is no longer used to overwrite the current r5.
 
 ```sh
 python3 research/native_module.py --usr "$A7M3_USR" --bundle .lab/native-fl-01 \
   --with-bootstrap --spatial-settings-only
 ```
 
-本机曾执行单模块替换：设置验证模块 SHA-256 为 `bd01f7b1a0b6594c118613ca2b6c87debdcb17032bccd6ef43be14ffa8aaf274`，大小 43,356 字节，完整回读一致；机内保留 r3 模块备份，加载器与 WBI 回读不变。证据在私有 `.lab/native-fl-releases/from-r3-jp4lycu1/binding/replace-1794408256706487000/`。该包仅用于当时从 r3 更新，不重复执行；下一次发布以已验收的 r5 为基线。
+A single-module replacement was once executed on this camera: the settings verification module SHA-256 is `bd01f7b1a0b6594c118613ca2b6c87debdcb17032bccd6ef43be14ffa8aaf274`, size 43,356 bytes, and the full readback matched; the r3 module backup is kept in the camera, and the loader and WBI readback are unchanged. The evidence is in the private `.lab/native-fl-releases/from-r3-jp4lycu1/binding/replace-1794408256706487000/`. That package was only for the update from r3 at the time and is not to be executed again; the next release uses the accepted r5 as its baseline.
 
-| 调节 | 已完成 | 未完成 |
+| Adjustment | Done | Not done |
 |---|---|---|
-| 锐度 | 找到原厂单参数请求；真机设置 −3、+3 后独立回读，再恢复 −1；原有风格槽不变 | 菜单绑定、异步完成确认、关闭恢复、启动重应用及成片比较 |
-| 锐度范围 | 自制空间滤波 C 对照验证；两状态原厂低通诊断已在 JPEG 处理记录中确认并恢复 | 实际滤波响应、五档映射、实时取景通路及菜单接入 |
-| 清晰度 | 自制大半径局部对比度 C 实现及 Mac/ARM 对照验证 | 同上；还没有在机身照片中执行 |
+| Sharpness | Found the stock single-parameter request; on the real camera set −3 and +3, read back independently, then restored −1; the original style slot is unchanged | Menu binding, asynchronous completion confirmation, restore on turning off, re-application at boot, and final image comparison |
+| Sharpness Range | Self-made spatial filter verified against a C reference; a two-state stock low-pass diagnostic has been confirmed in the JPEG processing record and restored | Actual filter response, five-level mapping, the live-view path, and menu hookup |
+| Clarity | Self-made large-radius local contrast C implementation, verified with a Mac/ARM comparison | Same as above; not yet executed on camera body photos |
 
-## 原厂锐度请求
+## Stock sharpness request
 
-精确目标是 ILCE-7M3 4.04，内部版本 `37114_13.2026020901`。`viewUnified2.so` 原始 SHA-256 为 `f561a1e5fa0d10d55727dd4a10ced97c9613b698a40b489ff9317634485e5129`，`libbackup.so` 为 `b6420f8f7cacade524e1ba7c5b0d8b06691c22ed793dca084fdf1c1d9ae092f3`。
+The exact target is ILCE-7M3 4.04, internal version `37114_13.2026020901`. The original SHA-256 of `viewUnified2.so` is `f561a1e5fa0d10d55727dd4a10ced97c9613b698a40b489ff9317634485e5129`, and of `libbackup.so` is `b6420f8f7cacade524e1ba7c5b0d8b06691c22ed793dca084fdf1c1d9ae092f3`.
 
-原始创意风格 setter 位于 view 库偏移 `0x420d18`，会修改整个配方和保存槽。新适配器 `payloads/a7-fl-sharpness-native.c` 只构造一个参数：
+The original Creative Style setter is at view library offset `0x420d18` and modifies the whole recipe and the save slot. The new adapter `payloads/a7-fl-sharpness-native.c` constructs only one parameter:
 
-- 原厂 `Param<int>`：ID 392，值 −3…+3。
-- 原厂请求目标 `@M00B`，动作 38。
-- 分配和对象所有权转交遵循原始 setter；不调用 Backup 写接口。
-- 返回 1 **只代表调用已发出**。原厂请求的返回寄存器不是已证实的成功标志，不能据此显示「完成」。
+- Stock `Param<int>`: ID 392, value −3...+3.
+- Stock request target `@M00B`, action 38.
+- Allocation and object ownership transfer follow the original setter; the Backup write interface is not called.
+- Returning 1 **only means the call has been issued**. The return register of the stock request is not a proven success flag, and "Complete" must not be displayed on that basis.
 
-`research/sharpness_probe.py` 默认离线构建；只有 `--live` 才访问 USB。真机实验先校验机型、版本、完整已安装加载器及 r3 模块，保存完整设置快照，再逐次绑定代码字节及当前属性。请求后由另一条读取路径检查实际活动值，最后恢复原值。
+`research/sharpness_probe.py` builds offline by default; it accesses USB only with `--live`. The on-camera experiment first validates the model, version, the complete installed loader, and the r3 module, saves a full settings snapshot, and then binds the code bytes and current properties on each run. After the request, another read path checks the actual active value, and finally the original value is restored.
 
-本轮真机原状态为中性、第三风格槽、对比度 +1、饱和度 −1、锐度 −1。共检查 9 个字节属性：活动风格与三个活动参数、选中槽、三个槽内参数、槽内风格。
+In this round the camera's original state was Neutral, third style slot, Contrast +1, Saturation −1, Sharpness −1. Nine byte properties were checked in total: the active style and three active parameters, the selected slot, the three in-slot parameters, and the in-slot style.
 
-| 实验 | 活动锐度 `0x0107018a` | 槽内锐度 `0x01070a1d` | 其他 7 项 |
+| Experiment | Active sharpness `0x0107018a` | In-slot sharpness `0x01070a1d` | Other 7 items |
 |---|---|---|---|
-| 原始完整 setter：−3 / +3 | 253 / 3 | 253 / 3 | 保持原值 |
-| 单参数请求：−3 / +3 | 253 / 3 | 255 / 255 | 保持原值 |
-| 每轮结束恢复 | 255，即 −1 | 255，即 −1 | 全部与原状态一致 |
+| Original full setter: −3 / +3 | 253 / 3 | 253 / 3 | Kept original values |
+| Single-parameter request: −3 / +3 | 253 / 3 | 255 / 255 | Kept original values |
+| Restore at the end of each round | 255, i.e. −1 | 255, i.e. −1 | All identical to the original state |
 
-完整 setter 记录在私有 `.lab/sharpness-probe/1794392492648318000/`；单参数记录在 `.lab/sharpness-probe/1794392832978275000/`。这些只证明参数路径和恢复，不证明成片效果。实验后适配器改为忽略不明返回值；这个修改已重新完成离线 ARM 测试，未重新做真机往返，不能把旧负载日志当成新二进制的硬件认证。
+The full setter is recorded in the private `.lab/sharpness-probe/1794392492648318000/`; the single parameter is recorded in `.lab/sharpness-probe/1794392832978275000/`. These prove only the parameter path and the restore, not the effect on final images. After the experiment the adapter was changed to ignore the unclear return value; this change has gone through the offline ARM tests again but the on-camera round trip was not redone, so the old payload's log must not be taken as hardware certification of the new binary.
 
-进一步静态追踪发现 libObj 将锐度消息打包为 AV-CAM 控制 `0x403c`，接收者复制到内部锐度字段。另一个 `0x40f4` 控制调节 SharpnessGain。后者不是已确认的锐度范围或清晰度接口。AV-CAM 文件偏移与运行地址属于另一地址空间，不可直接当作 Linux 进程指针写入。
+Further static tracing found that libObj packs the sharpness message as AV-CAM control `0x403c`, and the receiver copies it into an internal sharpness field. Another control, `0x40f4`, adjusts SharpnessGain. The latter is not a confirmed Sharpness Range or Clarity interface. AV-CAM file offsets and runtime addresses belong to another address space and must not be written directly as Linux process pointers.
 
-## 独立空间算法
+## Independent spatial algorithm
 
-`payloads/a7-fl-spatial.c` 处理 8 位亮度平面。保留独立输出接口，并加入 `a7_fl_spatial_inplace`：调用方确认独占且可写后，可以复用同一个平面。没有访问机身缓冲区，也没有调用 Sony ISP。算法是本项目自制近似，不能称为 A7 IV 原厂 FL 算法。
+`payloads/a7-fl-spatial.c` processes an 8-bit luma plane. The independent-output interface is kept, and `a7_fl_spatial_inplace` is added: once the caller has confirmed exclusive, writable access, the same plane can be reused. It does not access camera body buffers and does not call the Sony ISP. The algorithm is this project's self-made approximation and must not be called the A7 IV stock FL algorithm.
 
-- 锐度 −3…+3：原像素与小半径均值的差，按有符号强度加回；0 为不锐化。
-- 锐度范围 1…5：分别对应半径 5…1，数值越大处理越细；锐度为 0 时这项不产生影响。
-- 清晰度 0…9：半径 16 的局部对比度，使用中间调权重，单像素改变量限制在 ±24。
-- 两项都为零时逐像素保持亮度；恒定区域保持不变，边界使用复制扩展。
-- 使用滚动行累计值，复杂度随像素数线性增长；没有堆分配或浮点。独立输出需要 `70 × 宽度` 字节工作区和第二张亮度平面。原地处理只需 `96 × 宽度` 字节工作区，6000 像素宽时是 576,000 字节；已处理行的原始统计值保留在环形工作区。
-- 拒绝参数越界、尺寸/跨度不合法、长度不足、工作区未对齐及不允许的缓冲区重叠。
+- Sharpness −3...+3: the difference between the original pixel and a small-radius mean, added back with a signed strength; 0 means no sharpening.
+- Sharpness Range 1...5: corresponds to radius 5...1 respectively, the larger the value the finer the processing; when Sharpness is 0 this item has no effect.
+- Clarity 0...9: local contrast with radius 16, using a midtone weight, with the per-pixel change limited to ±24.
+- When both are zero, luma is preserved pixel for pixel; constant regions stay unchanged, and boundaries use replicate extension.
+- Uses rolling row accumulators, so complexity grows linearly with the pixel count; no heap allocation or floating point. Independent output needs a work area of `70 × width` bytes and a second luma plane. In-place processing needs only a work area of `96 × width` bytes, which is 576,000 bytes at a width of 6000 pixels; the original statistics of already processed rows are kept in a ring work area.
+- Rejects out-of-range parameters, invalid size/stride, insufficient length, an unaligned work area, and disallowed buffer overlap.
 
-独立测试使用慢速二维卷积作为参考，覆盖 5 种尺寸、7 种图案及全部 350 组参数。Mac（ASan/UBSan）和 ARM QEMU 各通过 12,250 个案例、86,201,426 项检查，包含两个接口的输出一致性、行间填充和工作区边界。该测试不能说明机身处理速度、颜色空间正确性或拍摄稳定性。
+The independent test uses a slow 2D convolution as the reference, covering 5 sizes, 7 patterns, and all 350 parameter combinations. Mac (ASan/UBSan) and ARM QEMU each pass 12,250 cases and 86,201,426 checks, including output consistency between the two interfaces, row padding, and work area boundaries. This test says nothing about camera body processing speed, color space correctness, or capture stability.
 
-另用同一张 A7 III 6000×4000 JPEG 的解码亮度平面运行参考算法，再截取相同区域比较。私有 `.lab/spatial-reference/fl-spatial-comparison.png` 从左到右为原片、`+3 / 1 / 9`、`+3 / 5 / 9`；三栏使用相同显示增亮。此样本中范围 1 对较宽边缘的增强比范围 5 更明显，也会抬高暗部噪声。对照图是离线验证，不是机内效果。
+In addition, the reference algorithm was run on the decoded luma plane of the same A7 III 6000×4000 JPEG, and the same region was then cropped for comparison. The private `.lab/spatial-reference/fl-spatial-comparison.png` shows, from left to right, the original, `+3 / 1 / 9`, and `+3 / 5 / 9`; the three columns use the same display brightening. In this sample, range 1 enhances wider edges more visibly than range 5, and also raises shadow noise. The comparison image is offline verification, not an in-camera effect.
 
-## 复现
+## Reproduction
 
-需要 Mac Clang、ARM GNU 工具链和 `qemu-system-arm`：
+Requires Mac Clang, the ARM GNU toolchain, and `qemu-system-arm`:
 
 ```sh
 python3 research/native_spatial_test.py
 python3 research/sharpness_request_test.py
-# 使用用户本机的原厂文件；此命令不接触 USB
+# Uses the stock files on the user's machine; this command does not touch USB
 python3 research/sharpness_probe.py \
   --usr "$A7M3_FIRMWARE_ROOT/0700_part_image/dev/nflasha15_unpacked" \
   --model-only
 ```
 
-前两项只使用本项目源码。锐度适配器的 QEMU 测试覆盖合法范围、非法值、两次分配失败及单参数请求结构；原厂 setter 夹具另外覆盖 38,416 组组合。输出、输入散列及真实实验记录位于 `.lab/`，不提交 Sony 二进制或相机备份。
+The first two use only this project's source code. The sharpness adapter's QEMU test covers the valid range, invalid values, two allocation failures, and the single-parameter request structure; the stock setter fixture additionally covers 38,416 combinations. Outputs, input hashes, and real experiment records are in `.lab/`; Sony binaries and camera backups are not committed.
 
-## 临时图像元数据探针
+## Temporary image metadata probe
 
-进一步找到 `dataflowInfraFramework.so` 的 `C_DataflowInfra_StdData_YC::GetEntry_ImageSizeInfo`（偏移 `0x22300`，Thumb），以及 `libObj.so` 导入槽 `0x126ce20`。原厂 `GetData_All` 复制对象偏移 20 开始的 60 字节，标量访问器包含有效图像尺寸、DMM 句柄、压缩、排列、位深枚举及条带宽度。**这些字段的存在不代表已经取得像素，也不代表处理时拥有图像缓冲区。**
+Further work found `C_DataflowInfra_StdData_YC::GetEntry_ImageSizeInfo` in `dataflowInfraFramework.so` (offset `0x22300`, Thumb), and the `libObj.so` import slot `0x126ce20`. The stock `GetData_All` copies 60 bytes starting at object offset 20, and the scalar accessors include the effective image size, DMM handle, compression, arrangement, bit-depth enum, and stripe width. **The existence of these fields does not mean pixels have been obtained, nor that the image buffer is owned during processing.**
 
-`research/yc_trace.py` 构建临时 RAM 探针：仅在精确库身份和原导入槽匹配时，将该槽指向保留在匿名内存中的记录包装函数。包装函数调用原函数一次、保留返回值，只复制成功返回的元数据；不做图像写入、文件 I/O、分配或等待。v1 最多记录 128 项，仅收集有效尺寸至少 2800×1800 的候选；该过滤现已由下述 v2 的独立最大样本槽替代。
+`research/yc_trace.py` builds a temporary RAM probe: only when the exact library identity and the original import slot match does it point that slot at a recording wrapper function kept in anonymous memory. The wrapper calls the original function once, preserves the return value, and copies only the metadata of successful returns; it does no image writes, file I/O, allocation, or waiting. v1 records at most 128 entries and collects only candidates with an effective size of at least 2800×1800; that filter has now been replaced by the independent largest-sample slot of v2 described below.
 
-ARM 包装函数通过 2,080 组测试，覆盖原函数失败、禁用、锁已占用、容量达到/超过上限、小尺寸跳过、结果和元数据一致性及数组边界。安装器只修改进程中的一个已核对导入槽，不改系统文件。停止时恢复原槽，保留匿名分配直到进程退出，避免已进入包装函数的调用访问被释放内存。
+The ARM wrapper passes 2,080 test cases, covering original function failure, disabled, lock already held, capacity reached/exceeded, small-size skip, result and metadata consistency, and array boundaries. The installer modifies only one checked import slot in the process and does not change system files. On stop it restores the original slot and keeps the anonymous allocation until the process exits, to avoid a call already inside the wrapper accessing freed memory.
 
-`research/yc_metadata_fixture.py` 另行提取原厂 25 个标量访问器和 60 字节整块访问器，在 QEMU 中使用 256 种已知字节模式，完成 431,616 项检查，核对 Python 解析器的字段偏移、长度和输出边界。枚举的实际含义及真实帧内容仍未验证。
+`research/yc_metadata_fixture.py` separately extracts the 25 stock scalar accessors and the 60-byte whole-block accessor, and in QEMU uses 256 known byte patterns to complete 431,616 checks, verifying the Python parser's field offsets, lengths, and output boundaries. The actual meaning of the enums and real frame contents are still unverified.
 
-v1 探针曾成功加载，记录在私有 `.lab/yc-trace/1794394519470077000/`。用户保持开机拍摄并回放大尺寸 JPEG 后，已读取并解除探针：`status=2, armed=0, count=0, dropped=0`，见 `.lab/yc-trace/1794396814049091000/`。这只说明没有符合 v1 尺寸过滤条件的记录，不能区分接口未被调用、调用失败或尺寸条件不匹配。原导入槽已经恢复；没有写入新的功能固件。v1 源码位于提交 `63f3951`。
+The v1 probe was once loaded successfully, recorded in the private `.lab/yc-trace/1794394519470077000/`. After the user kept the camera powered on, shot, and played back large-size JPEGs, the probe was read and removed: `status=2, armed=0, count=0, dropped=0`, see `.lab/yc-trace/1794396814049091000/`. This only shows that there were no records meeting the v1 size filter condition; it cannot distinguish between the interface not being called, the call failing, or the size condition not matching. The original import slot has been restored; no new feature firmware was written. The v1 source is at commit `63f3951`.
 
-v2 已增加调用/失败计数，取消小图像过滤，保留前 127 份成功记录，并用独立槽保存最大有效尺寸的样本，避免早期预览占满后漏掉照片。记录器不等待竞争中的锁，因此计数不包含未取得锁的并发调用。另新增 JPEG 编码入口记录器：观察 `libObj.so` 导入槽 `0x126b17c`，目标为 `libmpr.so` 偏移 `0x85ecbc` 的 `MprIf::EncodeStill`；只复制原调用的 64 字节 RegionInfo，不解引用其中的物理像素地址。
+v2 added call/failure counters, removed the small-image filter, keeps the first 127 successful records, and uses an independent slot to store the sample with the largest effective size, to avoid missing the photo after early previews fill up the records. The recorder does not wait for a contended lock, so the counts do not include concurrent calls that failed to get the lock. A JPEG encode entry recorder was also added: it observes the `libObj.so` import slot `0x126b17c`, whose target is `MprIf::EncodeStill` at `libmpr.so` offset `0x85ecbc`; it copies only the 64-byte RegionInfo of the original call and does not dereference the physical pixel addresses in it.
 
-v2 两种模式通过 4,128 组 ARM 检查，包含原函数失败时不可访问的参数指针、原返回值、两种对象布局、容量边界和最大样本槽。安装前会先检查两处原始导入槽，再逐项附加；停止先禁用记录，取得记录锁后才恢复槽，避免繁忙时丢失探针位置。新版不会接管未知版本的旧探针。
+The two v2 modes pass 4,128 ARM checks, including an inaccessible parameter pointer when the original function fails, the original return value, two object layouts, capacity boundaries, and the largest-sample slot. Before installing, both original import slots are checked first, then attached one by one; stop first disables recording and restores the slot only after acquiring the record lock, to avoid losing the probe location when busy. The new version does not take over an old probe of an unknown version.
 
-两次加载 v2 的尝试均停在 USB 维护模式切换前，未执行相机内负载。分阶段诊断确认 USB 配置读取、接口获取、传输恢复和 SCSI INQUIRY 均正常，卡在 `SonyExtCmdCamera.getCameraInfo()`，18 秒进程超时；原切换脚本为 25 秒超时。用户断电重启后连接恢复。
+Both attempts to load v2 stopped before the USB maintenance mode switch, and no in-camera payload was executed. Staged diagnosis confirmed that USB configuration read, interface claim, transfer recovery, and SCSI INQUIRY were all normal, and that it was stuck in `SonyExtCmdCamera.getCameraInfo()`, with an 18-second process timeout; the original switch script has a 25-second timeout. The connection recovered after the user power-cycled the camera.
 
-随后 v2 的两槽预检发现 JPEG 槽尚未解析：实际值为 `libObj base + 0xffc24`，即文件中的原厂 PLT0；因此在附加任何探针之前拒绝了操作。只读证据在 `.lab/yc-trace/1794398657007315000/jpeg/live.json`。这不能证明普通拍照一定调用该接口。
+Subsequently the v2 two-slot preflight found that the JPEG slot had not yet been resolved: the actual value was `libObj base + 0xffc24`, i.e. the stock PLT0 in the file; so the operation was rejected before any probe was attached. The read-only evidence is in `.lab/yc-trace/1794398657007315000/jpeg/live.json`. This does not prove that ordinary shooting necessarily calls this interface.
 
-v3 保留 v2 的记录布局，增加对这一明确懒绑定状态的支持：核对原始槽、PLT0 和 `dlsym` PLT 的完整指令字节，调用已核对的 `dlsym(0, symbol)`，结果必须等于已核对的目标函数。再次检查槽没有变为未知地址，才允许附加。探针始终直接调用已解析目标；停止时恢复附加前的原始槽值，包括原先未解析的 PLT0。未知地址、符号被替换、旧探针版本或被改动的代码均保持拒绝。原槽若被并发动态解析覆盖，记录可能丢失；匿名内存仍保留，避免释放正在执行的包装函数。
+v3 keeps the v2 record layout and adds support for this explicit lazy-binding state: it checks the full instruction bytes of the original slot, PLT0, and the `dlsym` PLT, calls the checked `dlsym(0, symbol)`, and the result must equal the checked target function. Only after checking again that the slot has not changed to an unknown address is attaching allowed. The probe always calls the resolved target directly; on stop it restores the original slot value from before attaching, including a previously unresolved PLT0. Unknown addresses, replaced symbols, old probe versions, or altered code all remain rejected. If the original slot is overwritten by concurrent dynamic resolution, records may be lost; the anonymous memory is still kept, to avoid freeing a wrapper that is executing.
 
-新增 `research/yc_trace_probe_test.c` 在 QEMU 中执行生产检查器和原始 `dlsym` PLT，模拟映射、系统调用与符号查询。每种模式通过 19 个案例、111 项检查，覆盖未解析/已解析槽、查询失败、目标被替换、槽竞争、分配和保护失败、繁忙时停止、精确恢复，以及旧版本和代码被改动的拒绝路径。记录包装函数的 4,128 个案例继续通过。
+The added `research/yc_trace_probe_test.c` executes the production checker and the original `dlsym` PLT in QEMU, simulating mappings, system calls, and symbol lookup. Each mode passes 19 cases and 111 checks, covering unresolved/resolved slots, lookup failure, replaced target, slot race, allocation and protection failures, stop while busy, exact restore, and the rejection paths for old versions and altered code. The recording wrapper's 4,128 cases continue to pass.
 
-v3 两个探针加载后，用户保持开机拍照并回放，已成功读取并解除，见 `.lab/yc-trace/1794399178947159000/`。metadata 记录 7 次成功调用，最大有效尺寸 1616×1080，另有 640×480；JPEG 编码入口调用计数为 0。两处均 `status=2, armed=0`。原来的大尺寸过滤会排除这些记录，现有尺寸不能当作完整照片亮度平面。
+After the two v3 probes were loaded, the user kept the camera powered on, shot, and played back; they were successfully read and removed, see `.lab/yc-trace/1794399178947159000/`. The metadata recorded 7 successful calls, with a largest effective size of 1616×1080 and also 640×480; the JPEG encode entry call count was 0. Both were `status=2, armed=0`. The original large-size filter would have excluded these records, and the sizes found cannot be treated as the full photo luma plane.
 
-v4 转向照片组装/写入接口：`libObj` 槽 `0x126cec0` → `MprIf::MakeWriteStillImage`（`libmpr:0x85ee14`），以及槽 `0x126cce0` → `MprIf::WriteStill`（`libmpr:0x85ed3a`）。两者均只复制调用者传入的 64 字节参数，保留原函数及四个寄存器参数；空指针不解引用。组装函数末尾的地址常量带有 `R_ARM_RELATIVE`，校验器依据 ELF 重定位与当前加载基址计算期望值，仍核对整个函数。错误重定位值会被拒绝。
+v4 turned to the photo assembly/write interfaces: `libObj` slot `0x126cec0` → `MprIf::MakeWriteStillImage` (`libmpr:0x85ee14`), and slot `0x126cce0` → `MprIf::WriteStill` (`libmpr:0x85ed3a`). Both copy only the 64-byte argument passed in by the caller and preserve the original function and the four register arguments; a null pointer is not dereferenced. The address constant at the end of the assembly function carries `R_ARM_RELATIVE`; the validator computes the expected value from the ELF relocation and the current load base, and still checks the whole function. A wrong relocation value is rejected.
 
-v4 记录器通过 6,196 个 ARM 案例、15,926,810 项检查；安装/恢复夹具分别通过 19/20 个案例和 111/114 项检查。首次加载停在组装函数的重定位校验，未附加任何探针；修正后加载成功。用户再次拍照并回放，`.lab/yc-trace/1794399813305066000/` 显示两处各成功调用一次，分别来自 `libObj:0x9c7031` 和 `0xc74b1d`。两处已解除并恢复原槽。参数包含日期、媒体及元数据引用；未解引用记录中的指针，尚未取得实际照片像素。
+The v4 recorder passes 6,196 ARM cases and 15,926,810 checks; the install/restore fixtures pass 19/20 cases and 111/114 checks respectively. The first load stopped at the relocation validation of the assembly function, and no probe was attached; after the fix the load succeeded. The user shot and played back again, and `.lab/yc-trace/1794399813305066000/` shows one successful call at each of the two sites, from `libObj:0x9c7031` and `0xc74b1d` respectively. Both have been removed and the original slots restored. The arguments contain date, media, and metadata references; the pointers in the records were not dereferenced, and actual photo pixels have not yet been obtained.
 
-USB 扩展机型查询曾再次返回 `Sense 0x9 0x81 0x83`。为避免重复卡在这一查询，跟踪工具增加可选 `--host-identity-check`：客体仍要求唯一 Sony `054c:0c02` 和 Sony SCSI 身份，维护通道再核对 `ILCE-7M3`、内部构建号及完整目标库，之后才允许执行负载。其他工具默认仍做原来的扩展查询。此路径已完成本轮加载和解除；`research/guest_identity_test.py` 的 13 个离线案例确认未知设备、错误机型/版本/库会被拒绝，维护身份核对失败之前不会运行相机负载。
+The USB extended model query once again returned `Sense 0x9 0x81 0x83`. To avoid getting stuck on this query repeatedly, the tracing tool added an optional `--host-identity-check`: the guest still requires a unique Sony `054c:0c02` and Sony SCSI identity, and the maintenance channel then checks `ILCE-7M3`, the internal build number, and the complete target library, and only after that is the payload allowed to run. Other tools still do the original extended query by default. This path completed this round's load and removal; the 13 offline cases of `research/guest_identity_test.py` confirm that unknown devices and wrong model/version/library are rejected, and that the camera payload is not run before the maintenance identity check fails.
 
-v5 增加 `--kind buffers`，在相同两处接口复制 r2 指向的 `MPR::StillInfo`，不解引用其内部缓冲区地址。原厂 `write_still_info_dumper::extract_write_still_info`（`libmpr:0x8835d8`）明确复制 `0xd48`（3400）字节；记录器保留最多两份描述，每份使用 4096 字节跨度，仍装入原有 16 KiB 匿名分配。模式 0–2 的原有记录方式保留。空指针、失败返回、禁用、锁竞争及容量耗尽均有测试；四个寄存器参数和原返回值保持不变。
+v5 adds `--kind buffers`, which at the same two interfaces copies the `MPR::StillInfo` pointed to by r2, without dereferencing its internal buffer addresses. The stock `write_still_info_dumper::extract_write_still_info` (`libmpr:0x8835d8`) explicitly copies `0xd48` (3400) bytes; the recorder keeps at most two descriptions, each using a 4096-byte stride, still fitting in the existing 16 KiB anonymous allocation. The existing recording behavior of modes 0–2 is kept. Null pointer, failed return, disabled, lock contention, and capacity exhaustion are all tested; the four register arguments and the original return value are unchanged.
 
-v5 两种接口构建均通过 8,264 个 ARM 案例、21,250,858 项检查，安装/恢复夹具分别为 19/20 案例。Python 解码也验证了两份完整 3400 字节记录、4096 字节跨度及超量计数拒绝。加载记录为 `.lab/yc-trace/1794400227408679000/`；用户拍照后已在 `.lab/yc-trace/1794400526245051000/` 读取并解除，两处各一份记录，均 `status=2, armed=0`。内部有 12 个 16 字节主图区域描述，仍不能把地址当作可用的亮度平面。
+Both v5 interface builds pass 8,264 ARM cases and 21,250,858 checks, and the install/restore fixtures are 19/20 cases respectively. Python decoding also verified two complete 3400-byte records, the 4096-byte stride, and rejection of an excess count. The load record is `.lab/yc-trace/1794400227408679000/`; after the user shot a photo it was read and removed in `.lab/yc-trace/1794400526245051000/`, one record at each of the two sites, both `status=2, armed=0`. Inside there are 12 16-byte main image region descriptions; the addresses still cannot be treated as a usable luma plane.
 
-### 调用期的有界样本
+### Bounded samples during the call
 
-`research/still_buffer_snapshot.py` 验证了迟读地址的局限：先核对机型、库和 `/proc/self/maps`，每区最多读取 256 字节。`.lab/still-buffer-snapshot/1794400717231904000/` 中，除一个已被堆复用的区域外，其余地址均不再映射。即使地址仍可读，也不能证明它仍属于照片。此工具不应被用作后续算法的缓冲区所有权证据。
+`research/still_buffer_snapshot.py` verified the limitation of reading addresses late: it first checks the model, libraries, and `/proc/self/maps`, and reads at most 256 bytes per region. In `.lab/still-buffer-snapshot/1794400717231904000/`, apart from one region that had already been reused by the heap, none of the other addresses were mapped any longer. Even if an address is still readable, that does not prove it still belongs to the photo. This tool should not be used as buffer ownership evidence for later algorithms.
 
-`research/memory_read_probe.py` 只用自有 16 字节数组和无效地址测试故障可控的读取。相机 Linux 3.0.27 上 `process_vm_readv` 返回 `ENOSYS`；`/proc/self/mem` 的 `pread64` 正确返回自有数组，无效地址返回 `EIO`，文件描述符已关闭。记录在 `.lab/memory-read-probe/1794400917578970000/`。该次内存快照为总计约 110 MiB、空闲约 1.2 MiB、缓存约 41 MiB；不能据此承诺整帧软件滤波的可用内存或速度。ARM 系统调用号可对照 [Linux ARM UAPI 定义](https://github.com/torvalds/linux/blob/v3.10/arch/arm/include/uapi/asm/unistd.h)。
+`research/memory_read_probe.py` tests fault-controlled reads using only its own 16-byte array and an invalid address. On the camera's Linux 3.0.27, `process_vm_readv` returns `ENOSYS`; `pread64` on `/proc/self/mem` correctly returns its own array, the invalid address returns `EIO`, and the file descriptor was closed. Recorded in `.lab/memory-read-probe/1794400917578970000/`. The memory snapshot at that time was about 110 MiB total, about 1.2 MiB free, and about 41 MiB cached; no promise about available memory or speed for whole-frame software filtering can be made from this. ARM system call numbers can be checked against the [Linux ARM UAPI definitions](https://github.com/torvalds/linux/blob/v3.10/arch/arm/include/uapi/asm/unistd.h).
 
-v6 的 `--kind write_samples` 在一次原写入调用返回时，复制完整 StillInfo，再通过 `/proc/self/mem` 对 12 个主图区域各采最多 256 字节；立即关闭描述符。复制不会修改图像，不做堆分配，后续调用不重复采样。模式 0–3 仍无文件 I/O；模式 4 有上述有限读取。原返回值保留，地址溢出、空区域、短读、打开失败及停止竞争均有检查。
+v6's `--kind write_samples`, when one original write call returns, copies the complete StillInfo and then, through `/proc/self/mem`, samples at most 256 bytes from each of the 12 main image regions; the descriptor is closed immediately. The copy does not modify the image and does no heap allocation, and subsequent calls do not sample again. Modes 0–3 still have no file I/O; mode 4 has the limited read described above. The original return value is preserved, and address overflow, empty region, short read, open failure, and stop race are all checked.
 
-- ARM 包装函数：10,332 案例、26,580,732 项检查。
-- 安装/恢复：写入接口 19 案例、111 项检查。
-- 采样辅助函数：30 案例、93,300 项检查。
-- 加载 `.lab/yc-trace/1794401362408043000/`；拍照后在 `.lab/yc-trace/1794401471339656000/` 读取并解除，`status=2, armed=0, count=1, observed_calls=1, failures=0`。
+- ARM wrapper: 10,332 cases, 26,580,732 checks.
+- Install/restore: write interface 19 cases, 111 checks.
+- Sampling helper: 30 cases, 93,300 checks.
+- Loaded in `.lab/yc-trace/1794401362408043000/`; after a photo was shot it was read and removed in `.lab/yc-trace/1794401471339656000/`, `status=2, armed=0, count=1, observed_calls=1, failures=0`.
 
-实际样本中，StillInfo `+0x98` 区域长 1,772,544 字节，以 JPEG DQT 标记开头，随后有 DHT；`+0xa8` 和 `+0xb8` 以 JPEG SOI 开头，后者还有 EXIF。`+0x88` 为 `MWDI` 开头的未知格式；其他区域包括机型、版本、镜头、PrintIM 和标签表。现有 256 字节样本不足以确认 JPEG 图像尺寸。这证明该写入端拿到的是压缩数据及元数据，不能直接使用亮度滤波器。
+In the actual sample, the StillInfo `+0x98` region is 1,772,544 bytes long and begins with a JPEG DQT marker, followed by DHT; `+0xa8` and `+0xb8` begin with JPEG SOI, and the latter also has EXIF. `+0x88` is an unknown format beginning with `MWDI`; the other regions include model, version, lens, PrintIM, and tag tables. The existing 256-byte samples are not enough to confirm the JPEG image size. This proves that what this write end gets is compressed data and metadata, on which the luma filter cannot be used directly.
 
-**2026-11-11 用户选择继续研究实时接口，要求取景时也生效。** 不采用拍后 JPEG 再编码作为三项效果的交付路线。下一步分别追踪取景画面传递和原厂硬件细节控制；需要同时证明实时预览和成片路径。该轮诊断结束时已解除所有临时记录器，未替换当时的 r3。
+**2026-11-11: the user chose to continue researching a real-time interface, requiring it to take effect in live view too.** Post-capture JPEG re-encoding is not adopted as the delivery route for the three effects. The next step is to trace live-view picture delivery and the stock hardware detail control separately; both the real-time preview and the final image path need to be proven. At the end of that diagnostic round all temporary recorders had been removed, and the r3 of the time was not replaced.
 
-离线构建默认不接触相机。下面的 `--live` 命令用于已配置的 USB 交接环境；安装到停止之间保持相机开机，不能把它当作持久固件更新：
+The offline build does not touch the camera by default. The `--live` commands below are for the configured USB handoff environment; keep the camera powered on between install and stop, and do not treat it as a persistent firmware update:
 
 ```sh
 python3 research/yc_trace.py --usr "$A7M3_USR" --kind both
 python3 research/yc_metadata_fixture.py --usr "$A7M3_USR"
 python3 research/yc_trace.py --usr "$A7M3_USR" --kind both --live --action install
-# 保持开机、拔 USB，正常拍照，然后重新连接。
+# Keep the camera powered on, unplug USB, shoot normally, then reconnect.
 python3 research/yc_trace.py --usr "$A7M3_USR" --kind both --live --action stop
-# 拍照组装/写入接口（每轮安装到解除之间保持开机）
+# Photo assembly/write interfaces (keep powered on between install and removal each round)
 python3 research/yc_trace.py --usr "$A7M3_USR" --kind capture --live --action install --host-identity-check
 python3 research/yc_trace.py --usr "$A7M3_USR" --kind capture --live --action stop --host-identity-check
-# 完整 StillInfo 描述（同一导入槽，不能与 capture 同时安装）
+# Full StillInfo description (same import slot, cannot be installed together with capture)
 python3 research/yc_trace.py --usr "$A7M3_USR" --kind buffers --live --action install --host-identity-check
 python3 research/yc_trace.py --usr "$A7M3_USR" --kind buffers --live --action stop --host-identity-check
 ```
 
-另一个候选为 `libmpr.so` 的 `MprIf::EncodeStill`，`libObj.so` 内存在两处调用，其中一处邻近 `ObjConverter`。尚未观察正常按快门是否经过该编码入口，不能据函数名称就注入照片处理算法。
+Another candidate is `MprIf::EncodeStill` in `libmpr.so`; there are two call sites in `libObj.so`, one of them adjacent to `ObjConverter`. Whether a normal shutter press goes through this encode entry has not yet been observed, and a photo processing algorithm must not be injected based on the function name alone.
 
-## 实时方向：YAP 硬件细节模块
+## Real-time direction: the YAP hardware detail module
 
-用户要求取景时也生效后，继续追踪 AV-CAM 的 YAP 代码。日志名及调用关系将 `job_YC_CalcParam (SYNC)` 与 `job_YC_SetParam (CAP)` 分开，包含增益、低通、掩膜、coring、亮度相关参数。**这是静态调用关系；目前没有执行完整的真实帧调度，也没有证明这些项目对应 A7 IV 的清晰度。** Sony 的 [A7 IV 帮助](https://helpguide.sony.net/ilc/2110/v1/en/contents/TP1000640837.html) 把锐度范围定义为作用于轮廓粗细的调节，并建议用拍摄后放大回放检查三项效果；不能仅根据菜单名称认定原厂内部算法相同。
+After the user required that it also take effect in live view, tracing continued in the AV-CAM YAP code. The log names and call relationships separate `job_YC_CalcParam (SYNC)` from `job_YC_SetParam (CAP)`, and include gain, low-pass, mask, coring, and luminance-dependent parameters. **These are static call relationships; so far the complete real-frame scheduling has not been executed, nor has it been proven that these items correspond to the A7 IV's Clarity.** Sony's [A7 IV help](https://helpguide.sony.net/ilc/2110/v1/en/contents/TP1000640837.html) defines Sharpness Range as an adjustment acting on the thickness of outlines, and recommends checking the three effects by magnified playback after shooting; it cannot be concluded from the menu names alone that the stock internal algorithms are the same.
 
-以下仍为固定 AV-CAM 文件偏移，不能作为 Linux 地址使用：
+The following are still pinned AV-CAM file offsets and cannot be used as Linux addresses:
 
-| 位置 | 证据 |
+| Location | Evidence |
 |---|---|
-| `0x3f872c` | 完整 `CalcLpf`：API 索引 3/4/6 取小表 `+0x27,+0x26,+0xb3,+0xb2`；1/2/5 取大表和选择字节；其他索引不写结果 |
-| `0x401190`–`0x4011ca` | 同步计算依次调用低通、掩膜、coring、亮度相关参数、增益及 ACM 计算；静态追踪 |
-| `0x3fb2e0`–`0x3fb350` | 静态照片流程取小表 `+0x26/+0x27`，组装两个 u16，经 `0x70fc20` 写低通参数；日志分别标识 `vaplpf/haplpf` |
-| `0x70fc20`、`0x70fa24` | 原厂写入函数将两个 u16 打包到寄存器基址 `+0x15c1c`，设置对象脏标记 |
-| `0x1141ec8` 的索引 133/134 | 小表目的偏移 `0x10557e6`、大表 `0x1058606` |
-| `0x1141964`、`0x1141c18` | 小表两组均为属性 `0x30032`；大表按注册组为 `0x30033` 或 `0x30139`，尚不能混用 |
-| `0x367f58`、`0x77a8c4` | 注册表将对应备份属性与目的缓冲区交给回调；通用回调按传入长度复制到注册目的区，静态追踪 |
+| `0x3f872c` | Complete `CalcLpf`: API indices 3/4/6 take the small table `+0x27,+0x26,+0xb3,+0xb2`; 1/2/5 take the large table and the selection byte; other indices do not write a result |
+| `0x401190`–`0x4011ca` | The synchronous calculation calls, in order, the low-pass, mask, coring, luminance-dependent parameter, gain, and ACM calculations; static tracing |
+| `0x3fb2e0`–`0x3fb350` | The still photo flow takes the small table `+0x26/+0x27`, assembles two u16 values, and writes the low-pass parameters through `0x70fc20`; the logs identify them as `vaplpf/haplpf` respectively |
+| `0x70fc20`, `0x70fa24` | The stock write function packs the two u16 values into register base `+0x15c1c` and sets the object dirty flag |
+| Indices 133/134 of `0x1141ec8` | Small table destination offset `0x10557e6`, large table `0x1058606` |
+| `0x1141964`, `0x1141c18` | Both groups of the small table are property `0x30032`; the large table is `0x30033` or `0x30139` depending on the registration group, and they cannot yet be mixed |
+| `0x367f58`, `0x77a8c4` | The registration table hands the corresponding backup property and destination buffer to a callback; the generic callback copies the passed-in length to the registered destination area; static tracing |
 
-`research/yap_lpf_native.py` 执行原厂完整低通选择器和写入函数，所有表、设备对象和寄存器均为有边界检查的 QEMU RAM。合成输入遍历 API、索引及数据模式，另遍历 65,536 组 u16 打包；使用私有备份时还执行两组真实表输入。**这些遍历不是硬件合法值枚举，不能据此扩大真机参数范围。**
+`research/yap_lpf_native.py` executes the complete stock low-pass selector and write function, with all tables, device objects, and registers being bounds-checked QEMU RAM. Synthetic inputs iterate over API, index, and data patterns, and additionally over 65,536 u16 packings; when a private backup is used, two real table inputs are also executed. **These iterations are not an enumeration of hardware-valid values, and the on-camera parameter range must not be widened on this basis.**
 
-本次候选夹具通过 330,752 案例、49,098,511 项检查，见私有 `.lab/yap-lpf-probe-01/qemu/`。`research/yap_lpf_probe_test.py` 的 14 个离线案例覆盖未知前像拒绝、部分写入、回读失败、恢复成功/失败、恢复日志和写入前备份。
+This candidate fixture passes 330,752 cases and 49,098,511 checks, see the private `.lab/yap-lpf-probe-01/qemu/`. The 14 offline cases of `research/yap_lpf_probe_test.py` cover rejection of an unknown pre-image, partial write, readback failure, restore success/failure, the restore log, and the pre-write backup.
 
-`.lab/yap-readonly/1794403755291547000/` 真机回读三表均与之前备份一致：小表 2560 字节，两份大表各 5120 字节。直接通过维护文件接口读取 `/proc` 返回空内容，不能把这个结果当作内存布局证据。
+In `.lab/yap-readonly/1794403755291547000/`, the on-camera readback of all three tables matched the earlier backup: the small table is 2560 bytes, and the two large tables are 5120 bytes each. Reading `/proc` directly through the maintenance file interface returns empty content; this result must not be treated as evidence of the memory layout.
 
-随后执行了一次**已恢复的两字节诊断**：小表 `0x30032` 的 `+0x26,+0x27` 从原始 `1,1` 改为 `0,0`，其余 2558 字节及两份大表保持原值。只比较这两个选择状态，不声称已经有五档锐度范围。写入前保存完整 BK4，直接回读与整份 BK4 核对通过，记录为 `.lab/yap-lpf-probe-01/apply-1794404037621587000/`。没有替换 r3 固件，也没有发送保存命令；原厂其他保存行为仍可能持久化备份 RAM，所以重启不等同于恢复。
+Next, one **two-byte diagnostic, since restored,** was executed: `+0x26,+0x27` of the small table `0x30032` were changed from the original `1,1` to `0,0`, with the other 2558 bytes and the two large tables kept at their original values. Only these two selection states are compared; no claim is made that a five-level Sharpness Range already exists. The complete BK4 was saved before the write, and a direct readback checked against the whole BK4 passed, recorded as `.lab/yap-lpf-probe-01/apply-1794404037621587000/`. The r3 firmware was not replaced, and no save command was sent; other stock save behavior may still persist the backup RAM, so a reboot is not equivalent to a restore.
 
-用户确认取景、拍照和回放正常后，已执行显式恢复：`.lab/yap-lpf-probe-01/restore-1794404611386037000/` 中直接回读和完整 BK4 一致，低通值恢复为 `1,1`，另外两份 YAP 表保持原值。完整记录在私有 `user-validation.json`。这是操作稳定性反馈，尚未证明滤波效果，也未开放剩余三项菜单。
+After the user confirmed that live view, shooting, and playback were normal, an explicit restore was executed: in `.lab/yap-lpf-probe-01/restore-1794404611386037000/`, the direct readback matches the complete BK4, the low-pass values are restored to `1,1`, and the other two YAP tables keep their original values. The full record is in the private `user-validation.json`. This is feedback on operational stability; it does not yet prove a filter effect, and the remaining three menu items have not been opened up.
 
-### 用成片核对拍摄参数
+### Checking capture parameters with final images
 
-原厂 `0x7821ea` 从 Tag `0x2010` 取得数据指针，再加 `0x1364` 定位 RawDev 区域。原厂 `0x3cbd28` 将两个 u16 的低字节存入该区 `+0x319,+0x31a`，即解码后 Tag2010 的 `+0x167d,+0x167e`；`0x3cc000` 执行反向读取。调用点 `0x3fb328` 写入硬件参数后，`0x3fb330` 调用记录函数。这比设置表回读更接近实际拍摄过程，但仍不是硬件寄存器测量或滤波响应测量。
+The stock `0x7821ea` obtains the data pointer from Tag `0x2010`, then adds `0x1364` to locate the RawDev area. The stock `0x3cbd28` stores the low bytes of the two u16 values at `+0x319,+0x31a` of that area, i.e. `+0x167d,+0x167e` of the decoded Tag2010; `0x3cc000` performs the reverse read. After the call site `0x3fb328` writes the hardware parameters, `0x3fb330` calls the recording function. This is closer to the actual capture process than a settings table readback, but it is still not a hardware register measurement or a filter response measurement.
 
-`yap_lpf_native.py` 已加入这三个完整原厂函数，只有标签提供者使用合成夹具。验证标签 ID、句柄、记录位置、u16 截断、错误路径及整个缓冲区边界。与原有选择/打包测试合计 **331,778 案例、55,638,229 项检查**，私有输出在 `.lab/yap-maker-native/`。
+`yap_lpf_native.py` now includes these three complete stock functions; only the tag provider uses a synthetic fixture. It verifies the tag ID, handle, record position, u16 truncation, error paths, and the whole buffer boundary. Together with the existing selection/packing tests the total is **331,778 cases and 55,638,229 checks**, with private output in `.lab/yap-maker-native/`.
 
-新增 `research/yap_photo_metadata.py`，离线解析本机 JPEG，要求匹配 ILCE-7M3、4.04、Sony MakerNote 头、6352 字节 Tag2010 及已知记录版本。校验 JPEG/TIFF 边界，拒绝重复标签、重复 EXIF、未知布局与越界数据。测试覆盖全部 256 种字节值及 19 组异常/身份不符输入。字节替换依据 [ExifTool 官方 Sony 解码器](https://github.com/exiftool/exiftool/blob/1da714924f67763b6a8a7013dd2aa1983a16f87b/lib/Image/ExifTool/Sony.pm)，实际照片的完整解码结果也与该版本逐字节散列核对一致。
+The added `research/yap_photo_metadata.py` parses local JPEGs offline, requiring a match on ILCE-7M3, 4.04, the Sony MakerNote header, a 6352-byte Tag2010, and a known record version. It validates JPEG/TIFF boundaries and rejects duplicate tags, duplicate EXIF, unknown layouts, and out-of-bounds data. The tests cover all 256 byte values and 19 abnormal/identity-mismatch inputs. The byte substitution is based on the [official ExifTool Sony decoder](https://github.com/exiftool/exiftool/blob/1da714924f67763b6a8a7013dd2aa1983a16f87b/lib/Image/ExifTool/Sony.pm), and the full decoded result of actual photos was also checked byte-for-byte by hash against that version.
 
-| 本机照片 | 尺寸 | 拍摄记录中的 V/H 低通值 |
+| Local photo | Size | V/H low-pass values in the capture record |
 |---|---|---|
-| 先前两张 LUT 实验照片 | 3936×2624 | `1,1` |
-| 本轮低通实验照片 | 6000×4000 | `0,0` |
+| The two earlier LUT experiment photos | 3936×2624 | `1,1` |
+| This round's low-pass experiment photo | 6000×4000 | `0,0` |
 
-本轮照片从第二卡槽只读提取并核对 SHA-256。三张照片的 RawDev `+0x310…+0x34f` 共 64 字节中，仅这两个低通字节不同。**此前照片不是同场景同尺寸的低通对照组，不能用来判断画质变化。** 照片及完整元数据仅保存在 `.lab/`，不提交仓库。
+This round's photo was extracted read-only from the second card slot and its SHA-256 checked. Across the three photos, in the 64 bytes of RawDev `+0x310...+0x34f`, only these two low-pass bytes differ. **The earlier photos are not a low-pass control group of the same scene and size and cannot be used to judge image quality changes.** The photos and full metadata are kept only in `.lab/` and are not committed to the repository.
 
 ```sh
 python3 research/yap_photo_metadata_test.py
@@ -190,23 +190,23 @@ python3 research/yap_photo_metadata.py --avcam "$A7M3_AVCAM" \
   --out .lab/yap-photo-metadata.json /absolute/path/to/test.JPG
 ```
 
-### 当前配置指向旧版实时计算分支
+### The current configuration points to the legacy real-time calculation branch
 
-补充追踪发现 `0x3d84f0…0x3d851a` 按配置字节 `+0x38` 的 bit 0 选择两条路线：置位时调用 `0x400d4c`，否则调用 `0x3fd7e4`。配置 GOT 槽 `+0x626c` 指向文件偏移 `0xd7ecf8`；备份目的注册表索引 101 将它绑定到属性 `0x30017`。本轮恢复后的完整备份中，该属性长 256 字节，`+0x38` 为 **0**。
+Additional tracing found that `0x3d84f0...0x3d851a` selects between two routes by bit 0 of configuration byte `+0x38`: when set it calls `0x400d4c`, otherwise it calls `0x3fd7e4`. The configuration GOT slot `+0x626c` points to file offset `0xd7ecf8`; index 101 of the backup destination registration table binds it to property `0x30017`. In the complete backup after this round's restore, that property is 256 bytes long and `+0x38` is **0**.
 
-因此，按当前备份配置，不能把新版 `CalcLpf` 的 SYNC 分支当成已经生效的取景路径。还需核对旧版实时调用及运行中的状态。另一个静态候选 `0x3f9a84` 从大表读取 LPF `+0x37,+0x3b`；`0x403520…0x40354a` 使用 `+0x34,+0x38`。这些候选的生命周期尚未验证，未修改大表或强行打开配置开关。
+Therefore, under the current backup configuration, the SYNC branch of the new `CalcLpf` cannot be treated as a live-view path that is already in effect. The legacy real-time call and the running state still need to be checked. Another static candidate, `0x3f9a84`, reads LPF `+0x37,+0x3b` from the large table; `0x403520...0x40354a` uses `+0x34,+0x38`. The lifetime of these candidates has not been verified, and the large table was not modified nor the configuration switch forced on.
 
 ```sh
-# 离线原厂参数夹具
+# Offline stock parameter fixture
 python3 research/yap_lpf_native.py --avcam "$A7M3_AVCAM"
 python3 research/yap_lpf_probe_test.py
-# 已准备私有恢复包后的状态与恢复；本轮已经恢复
+# Status and restore once the private restore package has been prepared; already restored this round
 python3 research/yap_lpf_probe.py status --bundle .lab/yap-lpf-probe-01 --live
 python3 research/yap_lpf_probe.py restore --bundle .lab/yap-lpf-probe-01 --live
 ```
 
-## 接入前剩余工作
+## Remaining work before hookup
 
-1. 锐度请求必须从已验证的生命周期调用，并独立确认活动值；未完成时不能报告保存成功。不要阻塞 UI 线程等待可能需要同一线程派发的模型消息。关闭 FL、切换原风格及重启恢复需要各自的状态处理，保留原风格槽数据。
-2. 为范围和清晰度确认 JPEG 编码前图像的格式、位深、跨度、所有权、缓存同步及有效期。先只读确认取景帧及最终静态照片路径，分别证明来源；不能用猜测的地址或预览画面代替最终照片。
-3. 接入后再验证像素变化、关闭后的恢复、实际耗时/内存、RAW+JPEG、单张/连拍和断电恢复，再以最新已验收版本为基线构建新模块及更新器。
+1. The sharpness request must be called from a verified lifecycle, and the active value confirmed independently; until that is done, a successful save must not be reported. Do not block the UI thread waiting for a model message that may need to be dispatched by the same thread. Turning FL off, switching to an original style, and restore on reboot each need their own state handling, keeping the original style slot data.
+2. For range and clarity, confirm the format, bit depth, stride, ownership, cache synchronization, and validity period of the image before JPEG encoding. First confirm read-only the live-view frame and the final still photo path, proving the source of each separately; a guessed address or the preview picture cannot stand in for the final photo.
+3. After hookup, verify pixel changes, restore after turning off, actual time/memory cost, RAW+JPEG, single/continuous shooting, and recovery after power loss, and then build a new module and updater with the latest accepted version as the baseline.

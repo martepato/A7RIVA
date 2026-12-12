@@ -1,74 +1,74 @@
-# FL Inspired v0：本地算法与快速验证
+# FL Inspired v0: local algorithm and quick verification
 
-2026-11-11。已实现桌面实验算法、3D LUT 导出和独立 QEMU 模型中的 FL 菜单及 RGB 色彩预览；原厂一维采样器也已在隔离测试中处理过它的明暗曲线。同日另行实现并加载了[由 Mac 开关的真机 FL 近似试用表](native-fl.md)，回读通过；尚无真机 FL 菜单和八项调节，成片及重启保存待验收。它是本项目自制的近似效果，没有 Sony FL LUT 或 A7 IV 对照实拍，不能标为原版 FL。
+2026-11-11. Implemented so far: the desktop experimental algorithm, 3D LUT export, and the FL menu and RGB color preview in the standalone QEMU model; the stock one-dimensional sampler has also processed its tone curve in an isolated test. On the same day, an [on-camera approximate FL trial table switched from the Mac](native-fl.md) was separately implemented and loaded, and its readback passed; there is no on-camera FL menu or eight adjustments yet, and final images and persistence across reboot are pending acceptance. It is an approximate effect made by this project; there is no Sony FL LUT and no A7 IV comparison shots, so it must not be labeled as the original FL.
 
-## 启动可操作的 QEMU 模拟
+## Launch the interactive QEMU simulation
 
-设置已有的 `A7M3_FIRMWARE_ROOT` 后运行：
+After setting the existing `A7M3_FIRMWARE_ROOT`, run:
 
 ```sh
 python3 ui/play-fl.py --qemu /path/to/qemu-system-arm
 ```
 
-这会重新构建并打开 FL 模拟界面。Mac 可指定本地已经修复 Retina 缩放的 QEMU；省略 `--qemu` 时使用 `A7M3_QEMU` 或 PATH。无需连接相机。
+This rebuilds and opens the FL simulation interface. On a Mac you can point at a local QEMU that already has the Retina scaling fix; when `--qemu` is omitted, `A7M3_QEMU` or PATH is used. No camera connection is needed.
 
-新增位置为 **MENU → 拍摄设置 1 → 第 12 页 → 创意外观 → FL（实验版）**。「创意外观」与「创意风格」是并排的同级项目，FL 不在创意风格列表里。原有 13 个风格及复古衣橱保留在原来的创意风格中。
+The added location is **MENU → Camera Settings1 → page 12 → Creative Look → FL Experimental**. "Creative Look" and "Creative Style" are side-by-side items at the same level; FL is not in the Creative Style list. The original 13 styles and Retro Wardrobe remain in the original Creative Style.
 
-Fn 也分别提供「风格」和「外观」两个格子（第 11、12 格）；原先第 12 格的照片效果仍可从 MENU 进入。新增菜单行使色彩页拆成两页，图片配置文件保留在第 13 页；FL 模型共 39 页，普通模型仍为 38 页。
+Fn also provides two separate cells, "Style" and "Look" (cells 11 and 12); the Picture Effect that used to be in cell 12 can still be reached from MENU. The added menu row splits the color page into two pages, and Picture Profile stays on page 13; the FL model has 39 pages in total, while the regular model still has 38.
 
-选中 FL 后显示标准 / FL 合成色彩图及八项调节。左右选择项目，上下修改数值；C 或 Delete 重置本次编辑，Enter 确认，Esc 取消本次编辑（包括尚未确认的重置）。确认后返回 Fn，再按 Esc 可看模拟取景。「创意外观 → 关」恢复先前的创意风格及参数；在创意风格里重新选择标准或复古衣橱，也会关闭外观。外观生效时，原创意风格主菜单行显示「外观优先」，原选择仍被保存。
+After FL is selected, a Standard / FL synthetic color chart and the eight adjustments are shown. Left/right selects the item, up/down changes the value; C or Delete resets this edit, Enter confirms, and Esc cancels this edit (including a reset that has not yet been confirmed). After confirming you return to Fn; press Esc again to see the simulated live view. "Creative Look → Off" restores the previous Creative Style and its parameters; reselecting Standard or Retro Wardrobe in Creative Style also turns the look off. While a look is in effect, the original Creative Style main menu row shows "Look active", and the original selection is still saved.
 
-功能命名和层级参考 [Sony A7 IV 创意外观说明](https://service.sony.com.cn/Enjoyment/ILCE-7M4/02.html)：其原机入口位于「曝光/颜色 → 颜色/色调 → 创意外观」。本项目保留 A7M3 菜单框架，并新增同级项目；目前外观内只有「关 / FL（实验版）」，八项调节使用本项目自己的模拟算法，不是原厂算法移植。对比页是实验工具页面，不是原厂菜单截图。相机成像、实时性能和保存照片仍未模拟。
+The feature naming and hierarchy follow the [Sony A7 IV Creative Look description](https://service.sony.com.cn/Enjoyment/ILCE-7M4/02.html): on that camera the entry is at "Exposure/Color → Color/Tone → Creative Look". This project keeps the A7M3 menu framework and adds an item at the same level; currently the look contains only "Off / FL Experimental", and the eight adjustments use this project's own simulation algorithm, not a port of the stock algorithm. The comparison page is an experimental tool page, not a screenshot of the stock menu. Camera imaging, real-time performance, and saved photos are still not simulated.
 
-### 八项调节与作用
+### The eight adjustments and what they do
 
-项目及范围依据 [A7 IV 官方帮助指南](https://helpguide.sony.net/ilc/2110/v1/zh-cn/contents/TP1000651009.html)。下面的具体处理方式是本项目定义的实验模型，作用于基础 FL RGB LUT 之后的编码 sRGB 像素。
+The items and ranges are based on the [official A7 IV Help Guide](https://helpguide.sony.net/ilc/2110/v1/zh-cn/contents/TP1000651009.html). The specific processing below is an experimental model defined by this project, applied to encoded sRGB pixels after the base FL RGB LUT.
 
-| 项目 | 范围 | 本模型的处理方式 |
+| Item | Range | How this model processes it |
 | --- | --- | --- |
-| 对比度 | −9～+9 | 围绕码值 128 调整斜率 |
-| 高光 | −9～+9 | 按亮度平方加权调整亮区 |
-| 阴影 | −9～+9 | 按反向亮度平方加权调整暗区 |
-| 褪色 | 0～9 | 抬升黑位并压缩明暗范围 |
-| 饱和度 | −9～+9 | 围绕加权亮度缩放颜色差异 |
-| 锐度 | 0～9 | 3 为本模型中性；小于 3 柔化，大于 3 增强轮廓 |
-| 锐度范围 | 1～5 | 数值越高，空间滤波半径越小，作用于更细的轮廓 |
-| 清晰度 | 0～9 | 用更大半径的亮度差分增强局部对比 |
+| Contrast | −9 to +9 | Adjusts the slope around code value 128 |
+| Highlights | −9 to +9 | Adjusts bright areas, weighted by luminance squared |
+| Shadows | −9 to +9 | Adjusts dark areas, weighted by inverse luminance squared |
+| Fade | 0 to 9 | Lifts the black point and compresses the tonal range |
+| Saturation | −9 to +9 | Scales color differences around the weighted luminance |
+| Sharpness | 0 to 9 | 3 is neutral in this model; below 3 softens, above 3 enhances edges |
+| Sharpness Range | 1 to 5 | The higher the value, the smaller the spatial filter radius, acting on finer edges |
+| Clarity | 0 to 9 | Enhances local contrast with a larger-radius luminance difference |
 
-初值为 `0,0,0,0,0,3,3,0`，是本模型的中性增量设置，**不是从 A7 IV 提取的 FL 默认配方**。所有额外调节在这组值下不改变原有 FL LUT 的输出。调节后名称旁显示 `*`；关闭外观再打开仍保留已确认数值。设置只保存在当前 QEMU 运行内存里，关闭并重启模拟器会恢复初值。模拟录像中锐度范围不可改。
+The initial values are `0,0,0,0,0,3,3,0`, the neutral delta settings of this model, **not an FL default recipe extracted from the A7 IV**. With these values, none of the extra adjustments change the output of the original FL LUT. After an adjustment, `*` is shown next to the name; turning the look off and on again still keeps the confirmed values. The settings are stored only in the memory of the current QEMU run; closing and restarting the simulator restores the initial values. Sharpness Range cannot be changed during simulated movie recording.
 
-预览底部的细纹区用于观察锐度、锐度范围和清晰度；这三项经过实际空间滤波，无法放入普通逐像素 3D LUT。`research/fl_look.py` 的桌面导出仍只导出基础 FL 配方，**不会自动读取 QEMU 中修改的八个值**。
+The fine-line area at the bottom of the preview is for observing Sharpness, Sharpness Range, and Clarity; these three go through actual spatial filtering and cannot be put into an ordinary per-pixel 3D LUT. The desktop export of `research/fl_look.py` still exports only the base FL recipe and **does not automatically read the eight values changed in QEMU**.
 
-新增代码位置：
+Added code locations:
 
-- `ui/ui.c`：列表入口、对比页、选择/取消与模拟取景处理。
-- `ui/fl_assets.py`：从同一份 FL 配方生成 33³、RGB u16 查找表和测试向量。
-- `ui/fl_lut.h`：ARM 端整数三线性插值；画面颜色在 QEMU 内实际运算，未使用预渲染的 FL 对比图替代算法。
-- `ui/fl_adjust.h`：八项调节、亮度处理、边缘复制的可分离模糊与细节增强；按画面范围处理，不改变菜单文字。
-- `ui/verify-fl.py`：512 个 ARM/桌面参考向量、7 个实际帧缓冲色块，以及同级入口、Fn/MENU、取消、重新定位、复古衣橱参数保留和图片配置文件互斥验证，均已通过。
-- `ui/verify-fl-adjust.py`：八项数值上下限、每项对右侧预览像素的作用、左侧标准图保持一致、确认/取消/重置/再次进入及视频状态限制，均已通过。
-- `ui/test_fl_adjust.c`：与 ARM 相同的算法代码在宿主 ASan/UBSan 下通过；包含 48 组独立二维卷积对照、单行/单列边界、完整 LCD 尺寸及带行间距的缓冲区检查。
+- `ui/ui.c`: list entry, comparison page, select/cancel, and simulated live-view processing.
+- `ui/fl_assets.py`: generates the 33³, RGB u16 lookup table and test vectors from the same FL recipe.
+- `ui/fl_lut.h`: ARM-side integer trilinear interpolation; picture colors are actually computed inside QEMU, without substituting a pre-rendered FL comparison image for the algorithm.
+- `ui/fl_adjust.h`: the eight adjustments, luminance processing, separable blur with edge replication, and detail enhancement; processed by picture region, without changing menu text.
+- `ui/verify-fl.py`: 512 ARM/desktop reference vectors, 7 actual framebuffer color patches, and verification of the same-level entry, Fn/MENU, cancel, repositioning, Retro Wardrobe parameter retention, and Picture Profile mutual exclusion, all passed.
+- `ui/verify-fl-adjust.py`: upper and lower limits of the eight values, each item's effect on the right-hand preview pixels, the left-hand Standard image staying identical, confirm/cancel/reset/re-entry, and the movie-state restriction, all passed.
+- `ui/test_fl_adjust.c`: the same algorithm code as on ARM passes under host ASan/UBSan; includes 48 independent 2D convolution comparisons, single-row/single-column boundaries, the full LCD size, and buffer checks with row stride.
 
-显示仍为 640×480。QEMU 模型不会把任何菜单或 LUT 写入真机；原厂 AV-CAM 测试与此自编 RGB 内核是两个独立的验证对象。
+The display is still 640×480. The QEMU model does not write any menu or LUT to a real camera; the stock AV-CAM test and this self-written RGB kernel are two independent verification targets.
 
-## 改一次配方，快速生成
+## Change the recipe once, rebuild quickly
 
-在仓库根目录运行，沿用项目的 Python/Pillow 环境：
+Run in the repository root, using the project's Python/Pillow environment:
 
 ```sh
 python3 research/fl_look.py build
 ```
 
-修改 `recipes/fl-inspired-v0.json` 后重复命令即可，默认输出 `.lab/fl-v0/`：
+After modifying `recipes/fl-inspired-v0.json`, just repeat the command; the default output is `.lab/fl-v0/`:
 
-| 文件 | 用途 |
+| File | Purpose |
 | --- | --- |
-| `fl-inspired.cube` | 完整 RGB 变换，默认 33³ 节点，可选 `--size 17/33/65` |
-| `tone-u16le-1025.bin` | 只有标量明暗曲线，供离线原厂采样器实验；不含矩阵和色相调整，不是烧录包 |
-| `recipe.json` | 本次参数快照 |
-| `proof.json` | 输入输出空间、插值、源代码及产物散列，明确机内接入和烧录状态为 false |
+| `fl-inspired.cube` | Full RGB transform, 33³ nodes by default, optional `--size 17/33/65` |
+| `tone-u16le-1025.bin` | Only the scalar tone curve, for offline stock sampler experiments; contains no matrix or hue adjustment, and is not a flash package |
+| `recipe.json` | Snapshot of the parameters for this run |
+| `proof.json` | Input/output spaces, interpolation, and source and artifact hashes; explicitly states the in-camera hookup and flash status as false |
 
-对已经解码为 sRGB 的 JPEG/PNG 做前后对比：
+Before/after comparison for a JPEG/PNG already decoded to sRGB:
 
 ```sh
 python3 research/fl_look.py preview \
@@ -76,19 +76,19 @@ python3 research/fl_look.py preview \
   --out .lab/fl-photo
 ```
 
-有 ICC 时先转换为 sRGB；无 ICC 时拒绝猜测，确认像素已是 sRGB 后加 `--assume-srgb`。输出 `fl-preview.png`、`comparison.png`，均嵌入 sRGB ICC。保留输入文件，不复制原图 EXIF；这不是 RAW 解码器，不可直接输入 ARW、S-Log 或 HLG。预览支持 8 位 RGB 图像。
+When an ICC profile is present, the image is first converted to sRGB; without ICC it refuses to guess, so add `--assume-srgb` once you have confirmed the pixels are already sRGB. It outputs `fl-preview.png` and `comparison.png`, both with an embedded sRGB ICC profile. The input file is kept, and the original image's EXIF is not copied; this is not a RAW decoder, and ARW, S-Log, or HLG cannot be fed in directly. The preview supports 8-bit RGB images.
 
-## 算法顺序和调节项
+## Algorithm order and adjustable parameters
 
-输入输出均为显示用途的 sRGB，归一化 0–1，D65。先执行 sRGB 逆传递函数，在线性 RGB 中应用曝光和 3×3 矩阵，再限制到 0–1 并重新编码 sRGB。矩阵每行和为 1，使中性灰保持中性；超出范围的颜色在这里裁切。
+Input and output are both display-referred sRGB, normalized 0–1, D65. First the sRGB inverse transfer function is applied, exposure and a 3×3 matrix are applied in linear RGB, then the result is clamped to 0–1 and re-encoded as sRGB. Each matrix row sums to 1, so neutral gray stays neutral; out-of-range colors are clipped here.
 
-随后在编码后的 RGB 上做 HSV 色相与饱和度调整。三条平滑色相权重分别面向橙色、绿色、蓝色区域；它们只是颜色范围选择，不识别人脸、衣物或天空。初版整体降低饱和度，绿色向青色微调，橙色区域减弱去饱和的程度。最后按每个 RGB 通道应用单调分段线性曲线：轻抬黑位、增强中间调对比、收住最亮端。
+Next, HSV hue and saturation adjustments are made on the encoded RGB. Three smooth hue weights target the orange, green, and blue regions respectively; they are only color range selections and do not recognize faces, clothing, or sky. The first version lowers saturation overall, nudges green toward cyan, and reduces the amount of desaturation in the orange region. Finally a monotonic piecewise-linear curve is applied per RGB channel: slightly lifting the black point, increasing midtone contrast, and holding back the brightest end.
 
-`strength` 在编码后的 sRGB 中混合原始和处理结果；为 0 时参考算法逐值恒等。配置中的 `exposure_ev`、`linear_matrix`、`saturation`、`hue_bands`、`tone_curve` 是独立参数。没有调用机身的对比度、饱和度、锐度三个设置。桌面基础配方不含空间颗粒、光晕或锐化；QEMU 另外实现了上一节中的空间调节。
+`strength` blends the original and processed results in encoded sRGB; at 0 the reference algorithm is the identity value for value. `exposure_ev`, `linear_matrix`, `saturation`, `hue_bands`, and `tone_curve` in the configuration are independent parameters. The camera body's three settings for contrast, saturation, and sharpness are not invoked. The desktop base recipe contains no spatial grain, halation, or sharpening; QEMU separately implements the spatial adjustments from the previous section.
 
-完整变换采样成 RGB 3D LUT；导出顺序为红最快、绿其次、蓝最慢，符合 [Adobe Cube 1.0 规格（镜像）](https://kono.phpage.fr/images/a/a1/Adobe-cube-lut-specification-1.0.pdf)。图片预览使用 [Pillow Color3DLUT](https://pillow.readthedocs.io/en/stable/reference/ImageFilter.html#PIL.ImageFilter.Color3DLUT) 的三线性插值，测试另有独立三线性参考计算。
+The full transform is sampled into an RGB 3D LUT; the export order is red fastest, green next, blue slowest, conforming to the [Adobe Cube 1.0 specification (mirror)](https://kono.phpage.fr/images/a/a1/Adobe-cube-lut-specification-1.0.pdf). The image preview uses the trilinear interpolation of [Pillow Color3DLUT](https://pillow.readthedocs.io/en/stable/reference/ImageFilter.html#PIL.ImageFilter.Color3DLUT), and the tests additionally have an independent trilinear reference computation.
 
-## 本轮验证
+## Verification this round
 
 ```sh
 python3 -m unittest discover -s research -p test_fl_look.py -v
@@ -96,8 +96,8 @@ python3 research/gamma_avcam.py --avcam \
   "$A7M3_FIRMWARE_ROOT/0700_part_image/dev/nflasha3_unpacked/av-cam.bin"
 ```
 
-8 项桌面测试通过：sRGB 传递函数往返、灰阶单调与中性、强度零时恒等、错误参数拒绝、Cube 通道顺序、端点、插值、可重复构建、原厂格式表长度与单调性，以及图像 ICC / 输出尺寸。33³ LUT 相对浮点直接计算，在固定种子的 6000 个 RGB 输入上，归一化通道最大误差为 `0.01751823`，RMS 为 `0.00108709`；这是采样集误差，不是全色域上界。Pillow 与独立三线性计算差异不超过 1 个 8 位码值。
+8 desktop tests pass: sRGB transfer function round trip, grayscale monotonicity and neutrality, identity at zero strength, rejection of invalid parameters, Cube channel order, endpoints, interpolation, reproducible build, stock-format table length and monotonicity, and image ICC / output size. For the 33³ LUT relative to direct floating-point computation, on 6000 RGB inputs with a fixed seed, the maximum normalized channel error is `0.01751823` and the RMS is `0.00108709`; this is the error over the sample set, not an upper bound over the full gamut. Pillow and the independent trilinear computation differ by no more than 1 8-bit code value.
 
-AV-CAM 测试运行原厂接收、采样、插值和除法机器码，包含本配方的 1025 节点明暗表。2560 组接收检查和 1,049,088 次采样比较通过。其证明范围见 [机内接口研究](color-interface.md)：只确认原厂函数能处理这份标量表，**没有把整个 3D LUT 交给相机，也没有证明最终 JPEG 被改变**。
+The AV-CAM test runs the stock receive, sampling, interpolation, and division machine code, and includes this recipe's 1025-node tone table. 2560 receive checks and 1,049,088 sampling comparisons pass. For the scope of what it proves, see the [in-camera interface research](color-interface.md): it only confirms that the stock function can process this scalar table; **the whole 3D LUT was not handed to the camera, and it was not proven that the final JPEG is changed**.
 
-当前仅用合成灰阶、色相渐变及色块验证生成和预览流程，还没有实拍效果验收。下一步机内工作是查明扩展 Gamma 指针的消费者、内存约定和照片路径，并寻找颜色矩阵或多维颜色表入口；单独一条 Gamma 曲线无法承载本算法的全部 RGB 色彩变化。
+Currently the generation and preview flow is verified only with synthetic grayscale, hue gradients, and color patches; there is no real-shot acceptance of the effect yet. The next in-camera work is to identify the consumer of the extended Gamma pointer, the memory convention, and the photo path, and to look for a color matrix or multi-dimensional color table entry; a single Gamma curve cannot carry all of the RGB color changes of this algorithm.

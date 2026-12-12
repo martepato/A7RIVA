@@ -1,56 +1,56 @@
-# r16：拍后正负暗角
+# r16: post-capture positive and negative vignette
 
-开发与验收日期：2026-11-15。r16 已持久写入、完整回读，并经用户冷启动试用和只读状态核对验收。公开版本沿用 v0.01，附件以 r16-vignette 覆盖旧包；本页分别记录临时实拍、持久写入和冷启动结果。
+Development and acceptance date: 2026-11-15. r16 has been persistently written, fully read back, and accepted through the user's cold-boot trial and a read-only status check. The public version stays at v0.01, with the asset overwriting the old package as r16-vignette; this page records the temporary real shots, the persistent write, and the cold-boot results separately.
 
-## 操作与范围
+## Operation and scope
 
-进入 MENU → 拍摄设置 1 → 第 14 页 → 创意外观。第三页在「颗粒（拍后）」「光晕（拍后）」之后增加「暗角（拍后）」，最后为保存。范围 −9…+9：负值压暗四角，正值提亮四角，0 关闭。FL、FL2、FL3 各自保存；沿用保存→确认／取消→完成流程。
+Go to MENU → Camera Settings1 → page 14 → Creative Look. The third page adds "Vignette (Capture)" after "Grain (Capture)" and "Halation (Capture)", with Save last. Range −9...+9: negative values darken the four corners, positive values brighten the four corners, 0 turns it off. FL, FL2, and FL3 each save their own value; the Save → Confirm/Cancel → Complete flow is unchanged.
 
-当前验证范围是全画幅、3:2、6000×4000 JPEG L，编码前处理。暗角不作用于实时取景或 RAW。测试效果时可暂把颗粒与光晕设为 0，以单独观察暗角；升级本身保留已有设置。
+The currently verified scope is full-frame, 3:2, 6000×4000 JPEG L, processed before encoding. The vignette does not apply to live view or RAW. When testing the effect you can temporarily set grain and halation to 0 to observe the vignette on its own; the upgrade itself keeps existing settings.
 
-新配置为 schema 5，仍长 128 字节。116…118 三个有符号字节分别保存三个风格的暗角，119…123 保留为 0，124…127 为 CRC。旧 schema 4 解码后暗角默认为 0；旧配置在确认保存前不重写。旧 r15 不认识 schema 5，回退需要匹配的旧设置备份。
+The new configuration is schema 5, still 128 bytes long. Three signed bytes at 116...118 store the vignette of the three looks respectively, 119...123 are reserved as 0, and 124...127 are the CRC. After decoding an old schema 4, the vignette defaults to 0; an old configuration is not rewritten before a save is confirmed. The old r15 does not recognize schema 5; rolling back requires a matching backup of the old settings.
 
-## 算法和真实帧
+## Algorithm and real frames
 
-`payloads/a7-film-vignette.c` 使用整数椭圆距离和 smoothstep 过渡：中心区域增益不变，向四角平滑变化。−9 的角部增益为 0.25，+9 为 2，0 字节恒等；这是编码 YUV 上的增益，不宣称等同于线性曝光档位。色度以 128 为中心，使用相邻像素平均增益。行填充、画面边界和工作区另有检查。
+`payloads/a7-film-vignette.c` uses an integer elliptical distance and a smoothstep transition: the gain in the central region is unchanged and varies smoothly toward the four corners. The corner gain is 0.25 at −9 and 2 at +9, and 0 is a byte-for-byte identity; this is a gain on encoded YUV and is not claimed to be equivalent to linear exposure stops. Chroma is centered on 128 and uses the average gain of adjacent pixels. Row padding, picture boundaries, and the work area have separate checks.
 
-内核 `a7capvig` 复用已验证的 JPEG 编码前回调、DMM 排他占用和缓存同步；先执行既有颗粒／光晕，再执行暗角。每张开始时原子快照模式及三个强度，过程中不随菜单变化。无效果或关闭时跳过；不符合已确认格式／几何时不写像素。
+The kernel module `a7capvig` reuses the already verified JPEG pre-encode callback, exclusive DMM occupancy, and cache synchronization; it runs the existing grain/halation first, then the vignette. At the start of each shot it atomically snapshots the mode and the three strengths, which do not follow menu changes during processing. It skips when there is no effect or when turned off; it does not write pixels when the format/geometry does not match what has been confirmed.
 
-三档测试与持久候选使用同一份内核二进制。只读加载参数 `diagnostic=1` 依次执行 −9、0、+9 并停止；正常启动省略该参数，默认 0，使用菜单值。升级后必须确认驻留 `diagnostic=0`。
+The three-level test and the persistent candidate use the same kernel binary. The read-only load parameter `diagnostic=1` runs −9, 0, +9 in order and then stops; a normal boot omits this parameter, which defaults to 0, and uses the menu value. After the upgrade, the resident `diagnostic=0` must be confirmed.
 
-第一轮只有负档成功，第二张 DMM 锁忙退出；记录保留在 `.lab/capture-kernel/1794730182166987000/`，不作为三档通过证据。修正版最多尝试 64 次非阻塞获取，每次失败都恢复中断标志，无睡眠或无限等待；仍失败则停止效果处理，不能绕过占用检查。ARM 测试覆盖短暂竞争、64 次全部失败、两个已观察缓冲区及释放、同步失败路径。
+In the first round only the negative level succeeded, and the second shot exited on a busy DMM lock; the record is kept in `.lab/capture-kernel/1794730182166987000/` and is not used as evidence that the three levels passed. The fixed version attempts a non-blocking acquire at most 64 times, restores the interrupt flags after each failure, and has no sleep or unbounded wait; if it still fails, it stops effect processing and cannot bypass the occupancy check. The ARM tests cover brief contention, all 64 attempts failing, the two observed buffers and their release, and the synchronization failure path.
 
-## 三档真实 JPEG 验证
+## Three-level real JPEG verification
 
-最终诊断目录为 `.lab/capture-kernel/1794730878828623000/`。用户确认三张拍摄和回放正常；回读为完成 3、失败 0，随后回调已停用。三张为 `_DSC1791.JPG`、`_DSC1792.JPG`、`_DSC1793.JPG`，EXIF 均为 1/10 秒、F4、ISO 100。
+The final diagnostic directory is `.lab/capture-kernel/1794730878828623000/`. The user confirmed that the three shots and their playback were normal; the readback was 3 completed, 0 failed, after which the callback was disabled. The three shots are `_DSC1791.JPG`, `_DSC1792.JPG`, and `_DSC1793.JPG`, all with EXIF 1/10 s, F4, ISO 100.
 
-每张照片对照它自己的编码前样本，四角及中心各 8×8 像素。独立整数参考逐字节核对源图变换；JPEG 有损编码后检查亮度误差：
+Each photo is compared against its own pre-encode samples, 8×8 pixels at each of the four corners and the center. An independent integer reference checks the source image transform byte-for-byte; the luminance error is checked after lossy JPEG encoding:
 
-| 强度 | 结果 | 四角及中心 JPEG 与处理后样本的 RMS 范围 |
+| Strength | Result | RMS range of the four-corner and center JPEG vs. the processed samples |
 |---|---|---:|
-| −9 | 四角压暗，中心原样 | 0.000–1.118 |
-| 0 | 五处源样本均字节恒等 | 0.515–1.179 |
-| +9 | 四角提亮，中心原样 | 0.771–1.244 |
+| −9 | Four corners darkened, center unchanged | 0.000–1.118 |
+| 0 | All five source samples byte-identical | 0.515–1.179 |
+| +9 | Four corners brightened, center unchanged | 0.771–1.244 |
 
-正负档至少两个可见角落的最终 JPEG 显著更接近处理后样本。报告为 `jpeg-vignette-proof.json`，`passed=true`；它证明这次同一二进制的暗角进入直出，不代表逐像素验证整张照片或其他拍摄尺寸。`research/capture_vignette_jpeg_test.py` 保留照片、元数据、源样本和回调记录散列。
+For the positive and negative levels, the final JPEG at no fewer than two visible corners is significantly closer to the processed samples. The report is `jpeg-vignette-proof.json`, `passed=true`; it proves that the vignette of this same binary reached the straight-out-of-camera output this time, and does not represent per-pixel verification of the whole photo or of other capture sizes. `research/capture_vignette_jpeg_test.py` keeps the hashes of the photos, metadata, source samples, and callback records.
 
-## 本轮发现并修复的启动恢复问题
+## Boot recovery problem found and fixed this round
 
-第一次实验后冷启动，用户报告整个「创意外观」入口消失。只读核对证明 r15 模块和语言资源仍是已验收版本，两份用户配置未变。原厂色表实际保留了前一份已确认的 generation 52 / FL；最新配置为 generation 53 / FL3，而两份预览日志都已是 FL3。旧恢复逻辑无法识别仍留在色表中的上一份确认值；再次启动又重复准备已有的只读捕获表，返回 −11。
+On the cold boot after the first experiment, the user reported that the entire "Creative Look" entry had disappeared. A read-only check proved that the r15 module and language resources were still the accepted versions and that the two user configurations were unchanged. The stock color tables had actually kept the previous confirmed generation 52 / FL; the latest configuration was generation 53 / FL3, while both preview logs were already FL3. The old recovery logic could not recognize the previous confirmed value still left in the color tables; on the next boot it again repeated preparation of the already existing read-only capture table and returned −11.
 
-本轮先备份配置及工作日志，逐字节确认实际三张色表正是 generation 52 生成结果，再通过原有工作日志接口补入该已确认配方，并在锁内重置准备标记，让原启动路径恢复 generation 53。用户随后确认入口及 FL／FL2／FL3 全部恢复。这里只更新了恢复日志，未改用户参数或替换持久模块。恢复证据：
+This round first backed up the configuration and the work logs, confirmed byte-for-byte that the actual three color tables were exactly the result generated for generation 52, then added that confirmed recipe through the existing work-log interface and reset the preparation flag under the lock, letting the original boot path recover generation 53. The user then confirmed that the entry and FL/FL2/FL3 were all restored. Only the recovery log was updated here; no user parameters were changed and the persistent module was not replaced. Recovery evidence:
 
-- `.lab/fl-menu-recovery/1794731098201028000/`：文件身份、配置及色表对照。
-- `.lab/fl-startup-history-recovery/1794731888495330000/`：日志修复前后备份、写入结果、用户配置未变。
-- `.lab/fl-menu-recovery/1794731952624461000/`：恢复后 runtime_ready=1、generation=53、无错误。
+- `.lab/fl-menu-recovery/1794731098201028000/`: file identity, configuration, and color table comparison.
+- `.lab/fl-startup-history-recovery/1794731888495330000/`: backups before and after the log repair, write results, user configuration unchanged.
+- `.lab/fl-menu-recovery/1794731952624461000/`: after recovery, runtime_ready=1, generation=53, no errors.
 
-r16 的永久修复读取另一配置槽中完整且紧邻的前一代确认值，仅当实际色表逐字节符合该配方时才允许恢复；未知色表、CRC 错误、身份不符仍拒绝。启动重试复用已准备的只读表；发生原生表写入故障时保留 fault，不自动重试写入。
+The permanent fix in r16 reads the complete and immediately preceding confirmed generation from the other configuration slot, and allows recovery only when the actual color tables match that recipe byte-for-byte; unknown color tables, CRC errors, and identity mismatches are still rejected. A boot retry reuses the already prepared read-only table; when a native table write fault occurs, the fault is kept and the write is not retried automatically.
 
-`research/native_boot_recovery_test.py` 执行三份 ARM 夹具：缺少历史识别会在首个断言失败，缺少准备重试修复会在后续断言失败，两项修复齐全才通过。它还模拟后端一次加载失败，核对后续恢复和原参数保留。`film_worklog_harness.c` 覆盖前一槽、断写、非连续代数、错误 CRC 和未知字节拒绝。
+`research/native_boot_recovery_test.py` runs three ARM fixtures: the one missing history recognition fails at the first assertion, the one missing the preparation retry fix fails at a later assertion, and only with both fixes present does it pass. It also simulates one backend load failure and checks the subsequent recovery and retention of the original parameters. `film_worklog_harness.c` covers the previous slot, an interrupted write, non-consecutive generations, a bad CRC, and rejection of unknown bytes.
 
-## 构建、安装与验收
+## Build, install, and acceptance
 
-完整菜单命令保留既有 bootstrap、三风格、独立参数、保存弹框、取景刷新和曲线选项，增加：
+The full menu command keeps the existing bootstrap, three looks, independent parameters, save dialog, live-view refresh, and curve options, and adds:
 
 ```sh
 --capture-vignette-kernel .lab/capture-kernel/1794730878828623000 \
@@ -58,29 +58,29 @@ r16 的永久修复读取另一配置槽中完整且紧邻的前一代确认值�
 --capture-vignette-basis .lab/capture-kernel/1794730878828623000
 ```
 
-输出 `.lab/native-module-vignette-capture/`。缺少真实三档 JPEG 证据时 `ready_for_staging=false`。绑定同时校验当前源码、同一内核自检、真实参数桥接、像素参考、原厂 ARM 占用测试和启动恢复回归测试。
+Output is `.lab/native-module-vignette-capture/`. Without the real three-level JPEG evidence, `ready_for_staging=false`. The binding simultaneously validates the current source, the same kernel's self-test, the real parameter bridge, the pixel reference, the stock ARM occupancy test, and the boot recovery regression test.
 
 ```sh
 python3 deploy_fl_vignette.py --build-dir .lab/native-module-vignette-capture
-# 仅使用上一步新生成的实际路径；同一包只能执行一次。
-python3 deploy_fl_vignette.py --package <新生成路径> --host-identity-check --write-device
+# Use only the actual path newly generated by the previous step; the same package can be executed only once.
+python3 deploy_fl_vignette.py --package <newly generated path> --host-identity-check --write-device
 ```
 
-升级仅适用于本机已验收 r15 光晕基线 `a44876fb…`，不是原厂机身通用安装器。写入顺序为简中、英文、模块；每项独立备份和事务，全部前像及身份通过后才开始，完成后完整回读并检查两份用户配置未改。原加载器不变。
+The upgrade applies only to this camera's accepted r15 halation baseline `a44876fb…`; it is not a general installer for stock camera bodies. The write order is Simplified Chinese, English, module; each has its own backup and transaction, starting only after all pre-images and identities pass, followed on completion by a full readback and a check that the two user configurations are unchanged. The original loader is unchanged.
 
-冷启动验收要检查入口、三风格旧值、暗角菜单正负调节、保存及重启恢复，以及全画幅 JPEG L 拍摄回放。只读工具 `research/vignette_resident_read.py` 读取实际模块身份、schema 5、三组暗角、运行选择和 `diagnostic=0`，不加载或重启内核。
+Cold-boot acceptance must check the entry, the old values of the three looks, positive and negative adjustment in the vignette menu, saving and recovery after reboot, and full-frame JPEG L capture and playback. The read-only tool `research/vignette_resident_read.py` reads the actual module identity, schema 5, the three vignette values, the runtime selection, and `diagnostic=0`, without loading or restarting the kernel module.
 
-## 持久写入结果：已完成
+## Persistent write result: completed
 
-已执行 `.lab/native-fl-releases/update-r16-vignette-21etjldm/`，写入证据为 `write-1794732914378618000/verified.json`。三个事务均成功，完整新文件回读散列一致，旧文件和日志已留存，`/usr` 已恢复只读，两份用户配置与写入前逐字节一致。此包不能重复执行。
+`.lab/native-fl-releases/update-r16-vignette-21etjldm/` has been executed; the write evidence is `write-1794732914378618000/verified.json`. All three transactions succeeded, the readback hashes of the complete new files match, the old files and logs have been retained, `/usr` has been restored to read-only, and the two user configurations are byte-for-byte identical to before the write. This package must not be executed again.
 
-| 文件 | 字节数 | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | a7fl.so | 120468 | `9fcaf13e5bcc5914d5721d797f16c3b059dc6f9b0cb99c94eda7632176306fe8` |
 | string_simplifiedchinese.uxc | 350388 | `99c3292522faeb0bcd6e8ede63cc2da41baf54ff572901273007fbc2eef9d611` |
 | string_english.uxc | 393104 | `4e797657592371db1eb1912e73e9c928ac7dbbe93df0d711b26ce5c86f6f47d0` |
 
-嵌入内核 SHA-256 为 `69213b30f04f6a9d97ae92cbc3d1b4e9da8c24a6192d84b1dc8435e468ca6277`，与三档实拍相同。冷启动只读检查器 `.lab/native-inspect-vignette-r16/` 已通过 2,155 项 ARM 检查，schema 4 的旧值解码和默认暗角 0 已核对。
+The embedded kernel module SHA-256 is `69213b30f04f6a9d97ae92cbc3d1b4e9da8c24a6192d84b1dc8435e468ca6277`, the same as for the three-level real shots. The cold-boot read-only inspector `.lab/native-inspect-vignette-r16/` has passed 2,155 ARM checks, and the decoding of old schema 4 values and the default vignette of 0 have been checked.
 
 ```sh
 python3 research/vignette_resident_read.py \
@@ -89,13 +89,13 @@ python3 research/vignette_resident_read.py \
   --kernel .lab/capture-kernel/1794730878828623000 --live
 ```
 
-## 冷启动验收通过
+## Cold-boot acceptance passed
 
-用户确认入口和三个 FL 正常，正负暗角效果正常，+9 重启后保留；之后主动调回 −9 并保存。只读核对证据 `.lab/vignette-resident-read/1794733214834355000/acceptance-final.json`：
+The user confirmed that the entry and the three FL looks are normal, the positive and negative vignette effects are normal, and +9 was retained after a reboot; afterwards the user deliberately set it back to −9 and saved. Read-only check evidence `.lab/vignette-resident-read/1794733214834355000/acceptance-final.json`:
 
-- 安装模块与 r16 回读散列相同，状态 `resident-ready`，菜单已安装，`last_error=0`、`fault=0`。
-- 同一内核已正常启动，`diagnostic=0`，拍后处理成功 2 次、失败 0 次；最后处理强度为 −9。
-- 最新配置为 schema 5、generation 55、FL3：颗粒 0、光晕 0、暗角 −9，与当前运行及原子选择值一致。另一槽 generation 54 的暗角为 +9，与用户先验证 +9、再改回 −9 的顺序一致。
-- 本次核对只读，没有替用户改参数、重载内核或再次刷机。+9 重启保留由用户实机确认；该值的前一份保存记录同时已回读。
+- The installed module has the same hash as the r16 readback, the status is `resident-ready`, the menu is installed, `last_error=0`, `fault=0`.
+- The same kernel module started normally, `diagnostic=0`, post-capture processing succeeded 2 times and failed 0 times; the last processed strength was −9.
+- The latest configuration is schema 5, generation 55, FL3: grain 0, halation 0, vignette −9, consistent with the current runtime and atomic selection values. The other slot, generation 54, has a vignette of +9, consistent with the order in which the user first verified +9 and then changed back to −9.
+- This check was read-only; it did not change parameters on the user's behalf, reload the kernel module, or flash again. Retention of +9 across reboot was confirmed by the user on the camera; the previous saved record of that value has also been read back.
 
-r16 现作为本机后续升级基线。范围仍为全画幅 3:2 JPEG L，实时取景、RAW 和其它几何未扩大验收。公开 release 沿用 v0.01，以清单中的 r16-vignette 和模块散列区分旧包。
+r16 is now the baseline for subsequent upgrades on this camera. The scope remains full-frame 3:2 JPEG L; acceptance has not been extended to live view, RAW, or other geometries. The public release stays at v0.01, distinguished from old packages by r16-vignette in the manifest and the module hash.

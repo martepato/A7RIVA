@@ -1,89 +1,89 @@
-# A7M3 4.04 原厂 3D LUT
+# A7M3 4.04 stock 3D LUT
 
-已执行原厂选择、打包、生成、色度坐标转换和分段写入函数，并用已有真机 BK4 备份提供输入。早期通过维护接口加载了[真机 FL 近似试用表](native-fl.md)；当前已有独立机内菜单和双拍摄表模块，冷启动加载与源表回读通过，用户确认 FL 开关可见差异，详见[当前安装状态](native-creative-look.md)。测试寄存器是 QEMU 普通内存，不模拟 Sony ISP。
+The stock selection, packing, generation, chroma coordinate conversion, and segmented write functions have been executed, with input provided by an existing on-camera BK4 backup. Early on, the [on-camera FL approximation trial table](native-fl.md) was loaded through the maintenance interface; there is now an independent in-camera menu and dual capture table module, cold-boot loading and source table readback passed, and the user confirmed a visible difference for the FL switch; see [current installation status](native-creative-look.md). The test registers are ordinary QEMU memory and do not simulate the Sony ISP.
 
-## 复现
+## Reproduction
 
 ```sh
 python3 research/lut3d_native.py \
   --avcam "$A7M3_FIRMWARE_ROOT/0700_part_image/dev/nflasha3_unpacked/av-cam.bin"
 ```
 
-默认使用合成数据。使用已有私有设置备份时增加 `--settings /absolute/path/to/settings.bin --pmca /absolute/path/to/Sony-PMCA-RE`。脚本不连接相机，检查固件散列、索引、BK4 校验和及长度，只读取四个已定位属性。
+Synthetic data is used by default. To use an existing private settings backup, add `--settings /absolute/path/to/settings.bin --pmca /absolute/path/to/Sony-PMCA-RE`. The script does not connect to the camera; it checks the firmware hash, index, BK4 checksum and length, and reads only the four located properties.
 
-准备好原有 UTM / USB 通道后，可运行 `python3 a7m3.py lut-snapshot`。这个只读命令先核对内部版本，再比较四个属性的直接读取和完整 BK4 快照，保存到 `.lab/lut-snapshots/`。它不写备份属性或固件。2026-11-11 真机核对通过：四项直接读取与当次完整快照一致，也与上述原厂函数测试使用的历史备份逐字节一致。首次读取机型时的 `Sense 0x9 0x81 0x83` 在用户重启并重新接入 UTM 后消失；该失败发生于 LUT 读取之前。
+Once the existing UTM / USB channel is ready, `python3 a7m3.py lut-snapshot` can be run. This read-only command first checks the internal version, then compares the direct reads of the four properties with a full BK4 snapshot, and saves to `.lab/lut-snapshots/`. It does not write backup properties or firmware. The on-camera check on 2026-11-11 passed: the four direct reads agree with the full snapshot taken at the same time, and are also byte-for-byte identical to the historical backup used by the stock function tests above. The `Sense 0x9 0x81 0x83` seen when first reading the model disappeared after the user restarted and reconnected to UTM; that failure occurred before the LUT read.
 
-预期 `QEMU_NATIVE_3DLUT_PASSED`，证明文件在 `.lab/lut3d-native/proof.json`，记录源码、固件片段、输入、ELF 和日志散列。固件及机身数据不进入 Git。
+Expect `QEMU_NATIVE_3DLUT_PASSED`; the proof file is at `.lab/lut3d-native/proof.json`, recording the source, firmware fragment, input, ELF, and log hashes. Firmware and camera body data do not go into Git.
 
-- 103,680 组节点打包：405 个位置 × 256 种输入字节，检查每次写入范围。
-- 180 组表生成：两种输入类型、六档 level、三个目的位置、五类输入（含空源指针）；depth 和 SD 转换关闭。
-- 512 组选择器：256 个选择字节 × level 7/8，检查源地址、表内容、使能、输出地址和状态变化。完整原厂函数执行，但模式、配置和状态由固定夹具提供。
-- 八个 bank 复制：检查起点、长度、写标志、空隙及边界；非法 bank 8–255 不复制。
-- 8,194 个有符号色度坐标压缩/展开检查：完整执行 `0x522d2c`、`0x522d68`，输入 −2048…2048，与原厂查表及边界钳位比较。
+- 103,680 node packing combinations: 405 positions × 256 input byte values, checking the range of every write.
+- 180 table generation combinations: two input types, six levels, three destination positions, five kinds of input (including a null source pointer); depth and SD conversion are off.
+- 512 selector combinations: 256 selector bytes × level 7/8, checking the source address, table content, enable, output address, and state changes. The full stock function is executed, but the mode, configuration, and state are supplied by a fixed fixture.
+- Eight bank copies: checking the start, length, write flag, gaps, and boundaries; invalid banks 8–255 are not copied.
+- 8,194 signed chroma coordinate compression/expansion checks: `0x522d2c` and `0x522d68` are executed in full, with input −2048...2048, compared against the stock lookup table and boundary clamping.
 
-memcpy/memset 是检查替身，日志是失败陷阱。未运行完整帧调度、缓存同步或硬件处理。
+memcpy/memset are checking stand-ins, and logging is a failure trap. Full frame scheduling, cache synchronization, and hardware processing were not run.
 
-2026-11-12：在原厂选表函数中复现了缓存问题。表 0 已生成、状态为 2 时，仅修改 AV-CAM 的源表字节，原厂刷新判断仍返回不变，打包输出保留旧值；切换原厂强度字段或在夹具中重新进入生成状态均能重建。原厂刷新判断 `0x522dec` 比较选择字节和若干模式参数，并不比较源表内容。
+2026-11-12: the cache problem was reproduced in the stock table selection function. With table 0 already generated and the state at 2, when only the AV-CAM source table bytes are modified, the stock refresh check still returns unchanged and the packed output keeps the old values; switching the stock strength field or re-entering the generation state in the fixture both rebuild it. The stock refresh check `0x522dec` compares the selector byte and several mode parameters, and does not compare the source table content.
 
-加入了一个 **仅在 QEMU 启用** 的修复原型：在原厂状态 2 分支的刷新判断调用处（`0x5239d4`），如果当前夹具上下文正使用表 0 且 1215 个实际源字节变化，就让原厂代码重新打包。已验证 FL 源值写入与恢复均刷新、相同字节及未使用的尾部不刷新、其他表不受影响。测试使用独占且稳定的源缓冲区，不能直接作为相机补丁。真机还需确认照片模式使用的选择字节、刷新分支及源表更新与拍摄线程的同步；未构建写入包。
+A fix prototype that is **enabled only in QEMU** was added: at the call to the refresh check in the stock state-2 branch (`0x5239d4`), if the current fixture context is using table 0 and the 1215 actual source bytes have changed, the stock code is made to repack. Verified: both writing and restoring FL source values refresh, identical bytes and the unused tail do not refresh, and other tables are unaffected. The test uses an exclusive and stable source buffer and cannot be used directly as a camera patch. On the real camera it still has to be confirmed which selector byte and refresh branch photo mode uses, and how source table updates are synchronized with the capture thread; no write package was built.
 
-真机反馈：改「创意外观」后实时取景未更新，切换「创意风格」后才出现变化。这与上面的缓存复现一致。QEMU 夹具现已用实际 FL 对比度算法生成色表，在选择字节、强度及模式保持不变时，依次验证「关 → 开（−9）→ +9 → 同值 → 关」。每步核对完整 405 个打包节点：源值变化就刷新，同值及未使用的尾部不刷新，退出表 0 后不影响其他表。缓存只在确认打包输出后记录当前源值。通过标记为 `NATIVE_3DLUT_FL_PREVIEW_PASSED`。这验证的是消费端刷新条件，尚未验证真实帧调度、ISP 显示或真机安装。
+On-camera feedback: after changing "Creative Look" the live view did not update, and the change only appeared after switching "Creative Style". This is consistent with the cache reproduction above. The QEMU fixture now generates color tables with the actual FL contrast algorithm and, with the selector byte, strength, and mode held unchanged, verifies in sequence "Off → On (−9) → +9 → same value → Off". Each step checks all 405 packed nodes: a source value change refreshes, the same value and the unused tail do not refresh, and other tables are unaffected after leaving table 0. The cache records the current source values only after the packed output is confirmed. The pass marker is `NATIVE_3DLUT_FL_PREVIEW_PASSED`. What this verifies is the consumer-side refresh condition; real frame scheduling, ISP display, and on-camera installation have not been verified.
 
-2026-11-12 后续：真机 r8 同值重发未通过取景验收；r9 改用 Linux 原厂模型队列和同进程定时器，短暂切换风格后恢复原值。用户冷启动确认无需手动切换风格，取景随调节更新且原风格保留，见 [r9 验收记录](native-creative-look.md#r9调整创意外观后自动更新取景已验收)。上述 AV-CAM 消费端补丁仍仅用于 QEMU，未随 r9 写入。
+2026-11-12 follow-up: the on-camera r8 same-value resend did not pass live-view acceptance; r9 switched to the Linux stock model queue and a same-process timer, briefly switching the style and then restoring the original value. After a cold boot the user confirmed that no manual style switch is needed, live view updates with adjustments, and the original style is preserved; see the [r9 acceptance record](native-creative-look.md#r9-live-view-updates-automatically-after-adjusting-creative-look-accepted). The AV-CAM consumer-side patch above is still used only in QEMU and was not written with r9.
 
-### JPEG 拍摄选表
+### JPEG capture table selection
 
-使用同一机身的 BK4 `0x30001` 控制表，执行原厂描述符生成 `0x526a90` 和选表 `0x523894`。普通取景夹具选表 0；静态拍摄夹具按颜色空间分别选表 2（sRGB）和表 1（Adobe RGB）。原厂静态 Develop 构建器设置输入标志 `params[1]=1`，该分支不依赖预览缓存，重新打包当前选中的源表。早先的表 0 缓存复现仍适用于原来的夹具，但不能解释成需要修改静态 Develop 分支。
+Using the BK4 `0x30001` control table of the same camera body, the stock descriptor generation `0x526a90` and table selection `0x523894` are executed. The ordinary live-view fixture selects table 0; the still-capture fixture selects table 2 (sRGB) and table 1 (Adobe RGB) according to the color space. The stock still Develop builder sets the input flag `params[1]=1`; that branch does not depend on the preview cache and repacks the currently selected source table. The earlier table 0 cache reproduction still applies to the original fixture, but must not be interpreted as meaning that the still Develop branch needs to be modified.
 
-此前两张对照 JPEG 的互操作标识都是 `R03`（Adobe RGB）。因此此前只写表 0 的设置验证版不能覆盖这次拍摄，只改 sRGB 表也不足。r4 双拍摄表版更新表 0、1、2，其中表 1/2 为固定配方。当前 r5 在此基础上增强默认配方并接入五项色彩滑杆，冷启动后参数与拍摄色表回读一致，用户确认对比度 −9／+9 的照片差异明显；其他单项和两个颜色空间仍需分别补测。实现与边界见[机内菜单模块](native-creative-look.md#r5增强默认效果与拍摄端调节)。
+The interoperability identifier of the two earlier comparison JPEGs is `R03` (Adobe RGB) for both. So the earlier settings-verification version, which only wrote table 0, could not cover that capture, and changing only the sRGB table would not be enough either. The r4 dual capture table version updates tables 0, 1, and 2, where tables 1/2 are fixed recipes. The current r5 builds on this by strengthening the default recipe and connecting the five color sliders; after a cold boot the parameters and the capture color tables read back consistent, and the user confirmed that the photo difference between Contrast −9/+9 is obvious; the other individual items and the two color spaces still need to be tested separately. Implementation and limits are in [in-camera menu module](native-creative-look.md#r5-stronger-default-effect-and-capture-side-adjustments).
 
-在原来的测试命令上，使用实验前的原厂 BK4，并追加 `--capture-look`，可离线生成 `offline-capture-table1.bin` 和 `offline-capture-table2.bin`。两张表分别基于各自原厂表生成，保留属性尾部及原厂控制表。对每张表的 1–8 档强度，QEMU 核对原厂 → FL → 恢复的全部 405 节点，限制打包后的亮度和色差变化，避免跨越有符号编码边界时产生跳变。标记为 `NATIVE_3DLUT_CAPTURE_LOOK_PASSED`；低强度的测试验证的是数值边界，未标定实际色彩。
+On top of the original test command, using the stock BK4 from before the experiments and appending `--capture-look`, `offline-capture-table1.bin` and `offline-capture-table2.bin` can be generated offline. The two tables are each generated from their own stock table, keeping the property tail and the stock control table. For strength levels 1–8 of each table, QEMU checks all 405 nodes for stock → FL → restore, and limits the luma and chroma changes after packing, to avoid jumps when crossing the signed encoding boundary. The marker is `NATIVE_3DLUT_CAPTURE_LOOK_PASSED`; the low-strength tests verify numeric boundaries and do not calibrate actual color.
 
-候选文件已接入[双拍摄表驻留模块](native-creative-look.md)，2026-11-12 模块已写入真机并完整回读；冷启动后的驻留状态和两张 FL 源表只读核对通过，用户确认开关可见差异。尚未读取新版开关对照 JPEG、分别验收两个颜色空间或量化恢复结果。QEMU 没有运行 Sony ISP，也没有验证真机缓存同步。不要把离线表文件当成更新包。
+The candidate files have been integrated into the [dual capture table resident module](native-creative-look.md); on 2026-11-12 the module was written to the real camera and fully read back; the read-only check of the resident state and the two FL source tables after a cold boot passed, and the user confirmed a visible difference for the switch. The new-version on/off comparison JPEGs have not yet been read, the two color spaces have not been accepted separately, and the restore result has not been quantified. QEMU did not run the Sony ISP and did not verify on-camera cache synchronization. Do not treat the offline table files as an update package.
 
-## 追踪位置
+## Traced locations
 
-输入 SHA-256：`e1b0f84e8323005a34b43de6dd0083fca712d2c654f0d9716512e0a54631bbe7`。下表为文件偏移，运行地址加 `0x635c6000`；不是 Linux 进程可以直接访问的地址。
+Input SHA-256: `e1b0f84e8323005a34b43de6dd0083fca712d2c654f0d9716512e0a54631bbe7`. The table below gives file offsets; add `0x635c6000` for the runtime address; these are not addresses a Linux process can access directly.
 
-| 偏移 | 作用 |
+| Offset | Role |
 | --- | --- |
-| `0x367a98` | CamShadowReadBackupAll 调用 Backup_nread_multi；静态追踪 |
-| `0x1141964`、`0x1141c18` | 两组备份 ID 表，索引 4–7 均为 `0x30004`–`0x30007` |
-| `0x1141ec8` | 对应的目的地址数组 |
-| `0x523894` | 原厂表选择及生成调度；完整函数在固定夹具中执行 |
-| `0x5231fc` | Create3DLUT / Copy3DLUT；入口含 ldr r2,[r0]，不能从后面的 push 开始 |
-| `0x522da8` | 单节点七位打包及位置置换 |
-| `0x8a9658` | 405 个 u16 的置换表，与独立奇偶 bank 模型逐项一致 |
-| `0x62d368` | 描述符 +0x18 使能、+0x14 指针；调用写入函数或复制 1620 字节；静态追踪 |
-| `0x70ea4c` | 写标志开启、八段复制、写标志关闭 |
-| `0x706e08` | 从对象 +4 取寄存器基址 |
-| `0x70e8d4` | 写标志位于基址 +0x15d40 |
-| `0x70e8fc` | 选择 bank 目的地址及复制长度 |
+| `0x367a98` | CamShadowReadBackupAll calls Backup_nread_multi; static trace |
+| `0x1141964`, `0x1141c18` | Two backup ID tables, indices 4–7 are `0x30004`–`0x30007` in both |
+| `0x1141ec8` | The corresponding destination address array |
+| `0x523894` | Stock table selection and generation dispatch; the full function is executed in a fixed fixture |
+| `0x5231fc` | Create3DLUT / Copy3DLUT; the entry includes ldr r2,[r0], so it cannot be started from the later push |
+| `0x522da8` | Single-node seven-bit packing and position permutation |
+| `0x8a9658` | Permutation table of 405 u16 values, matching the independent parity bank model entry by entry |
+| `0x62d368` | Descriptor +0x18 enable, +0x14 pointer; calls the write function or copies 1620 bytes; static trace |
+| `0x70ea4c` | Write flag on, eight-segment copy, write flag off |
+| `0x706e08` | Takes the register base address from object +4 |
+| `0x70e8d4` | The write flag is at base +0x15d40 |
+| `0x70e8fc` | Selects the bank destination address and copy length |
 
-### 原厂备份源表
+### Stock backup source tables
 
-| 属性 | 运行缓冲区偏移 | 消费者 |
+| Property | Runtime buffer offset | Consumer |
 | --- | --- | --- |
-| `0x00030004` | `0x10c0235` | 三平面表 0，前 1215 字节 |
-| `0x00030005` | `0x10c0769` | 三平面表 1，前 1215 字节 |
-| `0x00030006` | `0x10c0e09` | 三平面表 2，前 1215 字节 |
-| `0x00030007` | `0x10c1571` | 三组两平面表，每组 162 字节 |
+| `0x00030004` | `0x10c0235` | Three-plane table 0, first 1215 bytes |
+| `0x00030005` | `0x10c0769` | Three-plane table 1, first 1215 bytes |
+| `0x00030006` | `0x10c0e09` | Three-plane table 2, first 1215 bytes |
+| `0x00030007` | `0x10c1571` | Three sets of two-plane tables, 162 bytes per set |
 
-本机原厂备份中四项均为 1280 字节、属性位为 8；前三项非空、第四项全零。前三项 1215 字节后的尾部均为零；不据此把尾部视为可用存储。第三项有 64–127 的值，前两项有 128–255 的值，有符号缩放和七位截取不能混同。后续诊断和 FL 试用仅改变表 0，有单独原厂备份及恢复工具，见上述试用文档。
+In this camera's stock backup all four items are 1280 bytes with property bits 8; the first three are non-empty and the fourth is all zeros. The tail after the 1215 bytes of the first three items is all zeros; this is not taken as grounds for treating the tail as usable storage. The third item has values in 64–127 and the first two have values in 128–255, so signed scaling and seven-bit truncation must not be conflated. Later diagnostics and the FL trial change only table 0, with a separate stock backup and restore tool; see the trial document mentioned above.
 
-选择器用 `group=(selector>>5)&3`、`number=selector&15`。group 0、number 0–2 选择三平面；group 1、number 0–2 选择两平面；其余为空表。位 4 还参与 SD 条件。本测试固定 SD 关闭，未复现真实模式切换。发现这些属性不代表可以覆盖它们，仍需独立 FL 表及恢复原厂状态的设计。
+The selector uses `group=(selector>>5)&3`, `number=selector&15`. group 0, number 0–2 select three-plane; group 1, number 0–2 select two-plane; the rest are empty tables. Bit 4 also takes part in the SD condition. This test fixes SD off and did not reproduce real mode switching. Discovering these properties does not mean they may be overwritten; a design with an independent FL table and restoration of the stock state is still needed.
 
-## 存储格式
+## Storage format
 
-三平面逻辑形状为 5×9×9，`i=a*81+b*9+c`，三个分量位于 i、i+405、i+810。两平面形状为 9×9，第一分量置零，另外两分量来自 b*9+c、b*9+c+81，沿 a 重复五次。
+The three-plane logical shape is 5×9×9, `i=a*81+b*9+c`, with the three components at i, i+405, and i+810. The two-plane shape is 9×9, with the first component set to zero and the other two components coming from b*9+c and b*9+c+81, repeated five times along a.
 
-每节点小端 u32：`((component0&127)<<16)|((component1&127)<<8)|(component2&127)`。Create 在 level 1–7 时先将源字节视为有符号八位数、乘 level、算术右移 3；关闭其他转换时，level 0/8/255 不缩放。不能将 level 0 直接理解为关闭效果。
+Each node is a little-endian u32: `((component0&127)<<16)|((component1&127)<<8)|(component2&127)`. At level 1–7, Create first treats the source byte as a signed eight-bit number, multiplies by level, and arithmetic-shifts right by 3; with other conversions off, level 0/8/255 does not scale. Level 0 must not be read directly as turning the effect off.
 
-[lut3d_format.py](../research/lut3d_format.py) 提供存储打包及解包，采用原厂其他分支钳位所用的 [-64,63] 代码范围，拒绝超界；它不是 RGB 到相机色彩编码的转换器。
+[lut3d_format.py](../research/lut3d_format.py) provides storage packing and unpacking, using the [-64,63] code range that other stock branches clamp to, and rejects out-of-range values; it is not a converter from RGB to the camera's color encoding.
 
-bank 为 `(a&1)*4+(b&1)*2+(c&1)`，bank 内坐标递增：
+The bank is `(a&1)*4+(b&1)*2+(c&1)`, with coordinates increasing within a bank:
 
-| bank | 节点 | 输入字节偏移 | 寄存器内目的偏移 |
+| bank | Nodes | Input byte offset | Destination offset within registers |
 | --- | ---: | ---: | ---: |
 | 0 | 75 | 0x000 | 0x17000 |
 | 1 | 60 | 0x12c | 0x17200 |
@@ -94,8 +94,8 @@ bank 为 `(a&1)*4+(b&1)*2+(c&1)`，bank 内坐标递增：
 | 6 | 40 | 0x534 | 0x17700 |
 | 7 | 32 | 0x5d4 | 0x17800 |
 
-## 剩余接入工作
+## Remaining integration work
 
-SD 转换引用坐标 [0,64,128,192,256]、[-128,-96,-64,-32,0,32,64,96,128] 和非线性扩展/压缩表。这支持亮度/色差修正的研究方向，尚不能确定通道、单位、传递函数及硬件插值。不能把 sRGB .cube 缩为 405 点就烧录。
+The SD conversion references the coordinates [0,64,128,192,256] and [-128,-96,-64,-32,0,32,64,96,128] and nonlinear expansion/compression tables. This supports the research direction of luma/chroma correction, but the channels, units, transfer function, and hardware interpolation cannot yet be determined. An sRGB .cube must not simply be reduced to 405 points and flashed.
 
-仍需闭合原生菜单参数、模式选择、自定义表的独立存储与恢复、颜色编码和 JPEG 实拍。锐化/清晰度另需机内空间处理路径。现有 QEMU 八项调节和真机固件仍是不同实现。
+Still to be closed: native menu parameters, mode selection, independent storage and restore of a custom table, color encoding, and JPEG real shots. Sharpening/clarity additionally need an in-camera spatial processing path. The existing eight QEMU adjustments and the real camera firmware are still different implementations.

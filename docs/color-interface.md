@@ -1,164 +1,164 @@
-# FL 方向：A7M3 4.04 机内色彩接口研究
+# FL direction: A7M3 4.04 in-camera color interface research
 
-新增：[原厂 3D LUT 路径与复现](native-3dlut.md)。已找到独立于 Gamma 的 5×9×9 表打包、原厂备份源表、选择器及分段写入函数，并执行原厂代码组件测试。后续已有[由 Mac 开关的真机 FL 近似试用表](native-fl.md)，加载及回读通过，成片和重启保存仍待验收。
+Added: [Stock 3D LUT path and reproduction](native-3dlut.md). The 5×9×9 table packing independent of Gamma, the stock backup source table, the selector, and the segmented write function have been found, and stock code component tests have been run. Since then there is an [on-camera approximate FL trial table switched from the Mac](native-fl.md); loading and readback passed, while final images and persistence across reboot are still pending acceptance.
 
-2026-11-11。已离线执行原厂扩展 Gamma 消息打包函数、AV-CAM 接收函数、参数传递片段和一个原厂一维曲线采样器。**采样器的 1025 节点格式已确认，但扩展指针到该采样器的连接、地址空间与最终照片输出尚未确认。** 新的机内试用走上述备份 LUT 路径，不使用这个尚未闭合的 Gamma 指针接口。
+2026-11-11. The stock extended Gamma message packing function, the AV-CAM receive function, parameter-passing fragments, and one stock one-dimensional curve sampler have been executed offline. **The sampler's 1025-node format is confirmed, but the connection from the extended pointer to this sampler, the address space, and the final photo output are not yet confirmed.** The new in-camera trial goes through the backup LUT path above and does not use this not-yet-closed Gamma pointer interface.
 
-Sony A7 IV 的 [Creative Look 帮助指南](https://helpguide.sony.net/ilc/2110/v1/en/contents/TP1000640837.html) 列出八个可调项目，并描述 FL 的色彩和对比特征。该指南没有给出可移植到 A7M3 的 FL LUT、算法或内部实现。后续自制效果应标为近似实验效果；此处也不假设 Sony FL 内部必然使用 3D LUT。
+The Sony A7 IV [Creative Look Help Guide](https://helpguide.sony.net/ilc/2110/v1/en/contents/TP1000640837.html) lists eight adjustable items and describes the color and contrast characteristics of FL. That guide does not give an FL LUT, algorithm, or internal implementation that could be ported to the A7M3. Any later self-made effect should be labeled as an approximate experimental effect; nor is it assumed here that Sony's FL necessarily uses a 3D LUT internally.
 
-## 本轮结论与证据等级
+## Conclusions this round and evidence levels
 
-| 结论 | 证据 | 边界 |
+| Conclusion | Evidence | Boundary |
 | --- | --- | --- |
-| 4.04 存在扩展 Gamma 开关、照片效果 Gamma 模式和表指针参数 | 原厂错误字符串、参数请求及机器码 | 名称不说明表的维数、颜色空间或内存布局 |
-| 两个输入消息 ID 被接受，参数被打包为 14 字节控制消息 | 原厂 ARM 函数及公共转换器在 QEMU 中通过 154 项检查 | ObjMsg、Param 与日志边界由测试替身提供 |
-| 对应序列将 14 字节送入 OSAL 消息队列 | 静态调用链，含明确的 `SeqSetExGammaTableControl` 错误文字 | 尚未联机验证消息收发、ISP 应用结果或实拍 |
-| AV-CAM 注册表把 `0x40f0` 指向一个参数接收函数 | 注册表精确值检查，原厂接收函数通过 2560 组 QEMU 检查 | 两端尚未联机运行；接收成功不等于曲线被应用 |
-| AV-CAM 存在 1025×uint16 → 96×uint32 曲线采样器 | 原厂采样器、插值和除法共 1,049,088 次输出比较通过 | 已确认此函数格式，不能据此认定扩展指针接受相同格式 |
-| 扩展地址经参数结构复制到 `+0x730` 字段，再由编号 `0x2072` 的分支打包 | 原厂片段用测试夹具连接，15,600 组路径及 46,800 组打包检查通过 | 未运行完整调用链；这些片段均未读取色彩表，不能证明照片应用 |
-| 表地址仅作为 32 位数复制 | QEMU 用 0、1、普通值和高位值测试通过 | 打包函数不校验、不读取表内容，成功返回不代表地址可用 |
-| 另有 Monitor LUT 相关路径 | `SequenceAppSetMonitorLutCmd`、`MSG_ID_VDF_DISP_SET_MONITOR_LUT` 字符串 | 不能与最终 JPEG 的色彩处理混为一谈 |
+| 4.04 has an extended Gamma switch, a Picture Effect Gamma mode, and a table pointer parameter | Stock error strings, parameter requests, and machine code | The names do not state the table's dimensionality, color space, or memory layout |
+| Two input message IDs are accepted, and the parameters are packed into a 14-byte control message | The stock ARM function and the common converter pass 154 checks in QEMU | The ObjMsg, Param, and logging boundaries are provided by test doubles |
+| The corresponding sequence sends the 14 bytes to an OSAL message queue | Static call chain, including the explicit `SeqSetExGammaTableControl` error text | Message send/receive, the ISP application result, and real shots have not yet been verified end to end |
+| The AV-CAM registration table points `0x40f0` at a parameter receive function | Exact-value check of the registration table; the stock receive function passes 2560 QEMU checks | The two ends have not yet been run together; a successful receive does not mean the curve is applied |
+| AV-CAM has a 1025×uint16 → 96×uint32 curve sampler | The stock sampler, interpolation, and division pass 1,049,088 output comparisons in total | The format of this function is confirmed; it cannot be concluded from this that the extended pointer accepts the same format |
+| The extended address is copied through the parameter structure to the `+0x730` field, then packed by the branch numbered `0x2072` | Stock fragments connected by a test fixture; 15,600 path checks and 46,800 packing checks pass | The full call chain was not run; none of these fragments read the color table, so application to photos cannot be proven |
+| The table address is copied only as a 32-bit number | QEMU tests with 0, 1, ordinary values, and high-bit values pass | The packing function does not validate or read the table contents; a successful return does not mean the address is usable |
+| There is also a Monitor LUT related path | `SequenceAppSetMonitorLutCmd` and `MSG_ID_VDF_DISP_SET_MONITOR_LUT` strings | Must not be conflated with the color processing of the final JPEG |
 
-本轮只对 Gamma 接口做本地静态分析与离线 QEMU 执行，没有向相机发送扩展 Gamma 命令、传入新表地址或修改图像处理。同期写入的 RW 图标修复是独立的 UI 改动。
+This round only did local static analysis and offline QEMU execution of the Gamma interface; no extended Gamma command was sent to the camera, no new table address was passed in, and image processing was not modified. The RW icon fix written in the same period is an independent UI change.
 
-## 固定版本与可复现测试
+## Pinned versions and reproducible tests
 
-输入为用户本地解包的 `/usr/lib/libObj.so`，SHA-256：
+The input is the user's locally unpacked `/usr/lib/libObj.so`, SHA-256:
 
 ```text
 1117453a969c9dedeb9bf6b006514fd9c2644a79085590a797189df109d64d23
 ```
 
-安装 ARM GNU 工具链和 QEMU 后，只需运行：
+After installing the ARM GNU toolchain and QEMU, just run:
 
 ```sh
 python3 research/gamma_interface.py --usr \
   "$A7M3_FIRMWARE_ROOT/0700_part_image/dev/nflasha15_unpacked"
 ```
 
-脚本从本地原厂库提取 `0x00ab69c4` 至 `0x00ab6aef` 的 300 字节，以及公共转换器 `0x00aced80–0x00ad0033` 和原始 GOT 表，保留原虚拟地址、分支和字面量。测试运行在无网络、无 USB 的 ARM QEMU；仅替换 `ObjMsg::GetMessageId`、`GetParam`、`Param<int>::GetValue` 和错误日志函数。原始字节、ELF、日志与散列证明保存在忽略目录 `.lab/gamma-interface/`，不发布 Sony 二进制。
+The script extracts the 300 bytes from `0x00ab69c4` to `0x00ab6aef` from the local stock library, as well as the common converter `0x00aced80–0x00ad0033` and the original GOT table, preserving the original virtual addresses, branches, and literals. The test runs in ARM QEMU with no network and no USB; only `ObjMsg::GetMessageId`, `GetParam`, `Param<int>::GetValue`, and the error logging function are replaced. The original bytes, ELF, logs, and hash proof are saved in the ignored directory `.lab/gamma-interface/`; Sony binaries are not published.
 
-预期标记：`QEMU_GAMMA_INTERFACE_PASSED 154 cases`。77 组检查分别经直接入口及原厂 `0x40f0` 派发执行，覆盖两种接受消息、两个开关的所有有效组合、五类指针值、七种缺失参数掩码、非法枚举、七种无关消息，以及输出前后保护字节。证明文件明确保留 `table_format_known=false`、`output_path_known=false`、`flash_ready=false`。
+Expected marker: `QEMU_GAMMA_INTERFACE_PASSED 154 cases`. 77 checks are each executed through the direct entry and through the stock `0x40f0` dispatch, covering the two accepted messages, all valid combinations of the two switches, five classes of pointer values, seven missing-parameter masks, invalid enums, seven unrelated messages, and the guard bytes before and after the output. The proof file explicitly keeps `table_format_known=false`, `output_path_known=false`, `flash_ready=false`.
 
-## 已确认的调用约定
+## Confirmed calling convention
 
-原始 Thumb 入口 `0x00ab69c5` 的寄存器参数为：`r0=消息对象`、`r1=输出缓冲区`、`r2=32 位序列字段`。这里的地址是固件 ELF 虚拟地址，不是可直接用于真机的进程绝对地址。
+The register arguments of the original Thumb entry `0x00ab69c5` are: `r0=message object`, `r1=output buffer`, `r2=32-bit sequence field`. The addresses here are firmware ELF virtual addresses, not absolute process addresses that can be used directly on a real camera.
 
-接受的消息 ID：`0x75e6`、`0x76ac`。非法消息返回 4；合法输入返回 0。尚未将这两个数字全部关联到消息枚举名称，不能混用下游控制编号。
+Accepted message IDs: `0x75e6`, `0x76ac`. An invalid message returns 4; valid input returns 0. These two numbers have not yet all been associated with message enum names, and they must not be mixed up with downstream control numbers.
 
-| 参数 ID | 由原厂错误文字确认的名称 | 已验证编码 |
+| Parameter ID | Name confirmed by stock error text | Verified encoding |
 | --- | --- | --- |
-| `0x9a18` | `PARAMID_EX_GAMMA_TABLE_SW` | `0x4da → 0`，`0x4db → 1` |
-| `0x9a19` | `PARAMID_PICTURE_EFFECT_GAMMA_MODE` | `0x4dc → 0`，`0x4dd → 1` |
-| `0x9a1a` | `PARAMID_EX_GAMMA_TABLE_POINTER` | 按 32 位小端原样复制 |
+| `0x9a18` | `PARAMID_EX_GAMMA_TABLE_SW` | `0x4da → 0`, `0x4db → 1` |
+| `0x9a19` | `PARAMID_PICTURE_EFFECT_GAMMA_MODE` | `0x4dc → 0`, `0x4dd → 1` |
+| `0x9a1a` | `PARAMID_EX_GAMMA_TABLE_POINTER` | Copied as-is as 32-bit little-endian |
 
-| 消息偏移 | 长度 | 行为 |
+| Message offset | Length | Behavior |
 | --- | --- | --- |
-| 0 | 1 | 写入 `05` |
-| 1 | 1 | 本函数不写入；静态观察到调用者先清零整个消息 |
-| 2–3 | 2 | 写入 `f0 40`，下游控制编号 `0x40f0` |
-| 4–7 | 4 | 第三个参数按小端复制；实际语义仍需下游确认 |
-| 8 | 1 | 扩展 Gamma 开关编码 |
-| 9 | 1 | 照片效果 Gamma 模式编码 |
-| 10–13 | 4 | 表指针值，原样复制 |
+| 0 | 1 | Writes `05` |
+| 1 | 1 | Not written by this function; statically observed that the caller zeroes the whole message first |
+| 2–3 | 2 | Writes `f0 40`, downstream control number `0x40f0` |
+| 4–7 | 4 | The third argument copied little-endian; the actual semantics still need downstream confirmation |
+| 8 | 1 | Extended Gamma switch encoding |
+| 9 | 1 | Picture Effect Gamma mode encoding |
+| 10–13 | 4 | Table pointer value, copied as-is |
 
-缺失参数和非法枚举返回 4，但可能已经改写部分输出字段。调用方必须丢弃失败结果。打包函数不验证表地址的对齐、可访问性、大小或地址空间。
+Missing parameters and invalid enums return 4, but may already have overwritten some output fields. The caller must discard a failed result. The packing function does not validate the table address's alignment, accessibility, size, or address space.
 
-## 静态调用链与继续追踪点
+## Static call chain and points for further tracing
 
-下列位置均属于散列匹配的 `libObj.so`；目前对公共转换器和打包函数进行了执行测试，序列及队列发送仍为静态观察。
+The locations below all belong to the hash-matched `libObj.so`; so far the common converter and the packing function have been execution-tested, while the sequence and queue send remain static observations.
 
-- `0x00b12090` 序列入口：错误文字为 `SeqSetExGammaTableControl`；`0x00b120c6` 清零长度为 14，`0x00b120d4` 传入控制编号 `0x40f0`，`0x00b120d8` 调用公共转换器 `0x00aced80`。
-- 公共转换器使用 GOT `0x0126ae58 + 0x3c64 = 0x0126eabc` 中的指针 `0x00ab69c5`。QEMU 保留原始间接派发，确认 `0x40f0` 到达扩展 Gamma 打包函数。
-- `0x00b120e4` 指定发送长度 14，`0x00b120ea` 调用发送封装 `0x00b10c84`。
-- 发送封装调用 `osal_valloc_msg_wait` 分配消息，再复制消息数据，最后在 `0x00b10cf8` 调用 `osal_snd_msg`。这段代码本身也没有读取表地址指向的内容。
-- 初始化路径在 `0x00a3baf0` / `0x00a3bafe` 为表指针注册零值，`0x00a3bb3c` / `0x00a3bb4c` 为开关注册 `0x4da`；`0x00a408fe` / `0x00a4090c` 为照片效果 Gamma 模式注册 `0x4dc`。这些是静态默认值，不代表当前机身状态。
+- `0x00b12090` sequence entry: the error text is `SeqSetExGammaTableControl`; `0x00b120c6` zeroes a length of 14, `0x00b120d4` passes control number `0x40f0`, and `0x00b120d8` calls the common converter `0x00aced80`.
+- The common converter uses the pointer `0x00ab69c5` in GOT `0x0126ae58 + 0x3c64 = 0x0126eabc`. QEMU keeps the original indirect dispatch and confirms that `0x40f0` reaches the extended Gamma packing function.
+- `0x00b120e4` specifies a send length of 14, and `0x00b120ea` calls the send wrapper `0x00b10c84`.
+- The send wrapper calls `osal_valloc_msg_wait` to allocate a message, then copies the message data, and finally calls `osal_snd_msg` at `0x00b10cf8`. This code itself also does not read what the table address points to.
+- The initialization path registers a zero value for the table pointer at `0x00a3baf0` / `0x00a3bafe`, registers `0x4da` for the switch at `0x00a3bb3c` / `0x00a3bb4c`, and registers `0x4dc` for the Picture Effect Gamma mode at `0x00a408fe` / `0x00a4090c`. These are static defaults and do not represent the current camera body state.
 
-这部分原有打包测试仍保留 `table_format_known=false`；新发现和执行证据由独立的 `gamma-avcam/proof.json` 记录，避免把两种测试合并成端到端验证。
+This original packing test still keeps `table_format_known=false`; the new findings and execution evidence are recorded in the separate `gamma-avcam/proof.json`, to avoid merging the two tests into an end-to-end verification.
 
-## AV-CAM 接收者与一维曲线（新增）
+## AV-CAM receiver and one-dimensional curve (added)
 
-输入为 `0700_part_image/dev/nflasha3_unpacked/av-cam.bin`，18,449,784 字节，SHA-256：
+The input is `0700_part_image/dev/nflasha3_unpacked/av-cam.bin`, 18,449,784 bytes, SHA-256:
 
 ```text
 e1b0f84e8323005a34b43de6dd0083fca712d2c654f0d9716512e0a54631bbe7
 ```
 
-以下均为该二进制的**文件偏移**。基址 `0x635c6000` 与其 ORIL 头和绝对函数指针一致；它不是可以传给 Linux 进程的通用地址。
+All of the following are **file offsets** in this binary. The base address `0x635c6000` is consistent with its ORIL header and absolute function pointers; it is not a general address that can be passed to a Linux process.
 
-| 文件偏移 | 静态观察 / 已执行验证 |
+| File offset | Static observation / executed verification |
 | --- | --- |
-| `0x1174a20` | 四个 u32 为 `40f0, 63be1235, 0, 63be9d4d`，关联接收函数与参数检查函数 |
-| `0x61b234` | 原厂接收函数；从消息字节 8、9、10–13 读出两个开关与小端 32 位指针，保存到状态块 `0x1039774 + 0x2bc/0x2c0/0x2c4`，返回 1 |
-| `0x623d4c` | 参数检查路径；比较状态和请求值并记录差异，未发现表长度或内存验证 |
-| `0x5e797a` 附近 | 将来源结构的 `+0x2bc/0x2c0/0x2c4` 转移到成像参数结构 `+0x6e4/0x6e8/0x6ec`，根据开关和非零指针设置状态字节；仅静态观察 |
-| `0x7f89dc` | 将成像参数写入后续参数块；`0x7f8a54` 复制 `+0x6ec` 指针到另一个输出结构 `+8`，仍不读取曲线 |
-| `0x7f8aae` | 独立的一维采样器，原厂机器码已在 QEMU 执行 |
-| `0x7f8a82` / `0x19f40` | 采样器所调用的整数插值 / 无符号除法，均执行原厂机器码 |
-| `0x8b5f52` | 1025 个 u16 的原厂恒等节点：`min(i*64, 65535)`；由本地固件提取并逐项检查 |
-| `0x5e8616` | 一个已找到的采样器调用点；选择原厂对比度 / 照片效果表，**尚未证明此处使用扩展指针** |
+| `0x1174a20` | Four u32 values `40f0, 63be1235, 0, 63be9d4d`, associating the receive function and the parameter check function |
+| `0x61b234` | Stock receive function; reads the two switches and the little-endian 32-bit pointer from message bytes 8, 9, and 10–13, saves them to the state block `0x1039774 + 0x2bc/0x2c0/0x2c4`, and returns 1 |
+| `0x623d4c` | Parameter check path; compares the state and the requested values and logs differences; no table length or memory validation found |
+| Near `0x5e797a` | Transfers `+0x2bc/0x2c0/0x2c4` of the source structure to `+0x6e4/0x6e8/0x6ec` of the imaging parameter structure, and sets status bytes according to the switches and a non-zero pointer; static observation only |
+| `0x7f89dc` | Writes the imaging parameters into a later parameter block; `0x7f8a54` copies the `+0x6ec` pointer to `+8` of another output structure, still without reading the curve |
+| `0x7f8aae` | Independent one-dimensional sampler; the stock machine code has been executed in QEMU |
+| `0x7f8a82` / `0x19f40` | The integer interpolation / unsigned division called by the sampler, both executing stock machine code |
+| `0x8b5f52` | Stock identity nodes of 1025 u16 values: `min(i*64, 65535)`; extracted from the local firmware and checked entry by entry |
+| `0x5e8616` | One sampler call site found so far; selects the stock contrast / Picture Effect table, **it has not yet been proven that the extended pointer is used here** |
 
-原厂接收函数对 0–255 的开关值都照抄，亦不解引用表指针。离线试验覆盖两个日志分支、五类指针值以及状态块的写入边界；这里只在完整 14 字节输入下执行，不代表短消息安全。
+The stock receive function copies switch values 0–255 verbatim and also does not dereference the table pointer. The offline experiment covers the two logging branches, five classes of pointer values, and the write boundaries of the state block; it is executed here only with a complete 14-byte input, which does not mean short messages are safe.
 
-### 已确认的采样器格式
+### Confirmed sampler format
 
-- 参数：`r0=&u16模式`、`r1=96×u32输出`、`r2=96×u16输入采样值`、`r3=1025×u16曲线节点`。
-- 对每个输入 `x`，取 `i=x>>6`，读取 `T[i]` 与 `T[i+1]`。节点横坐标为 `i*64`，末节点横坐标为 **65536**。
-- 插值计算为 `T[i] + (((x&63)*(T[i+1]-T[i])+32)/64)`，使用原厂无符号除法。当前生成器只接受单调非降曲线；不将下降曲线解释成受支持格式。
-- 模式等于 1 时保留插值结果；其他模式右移 6 位、按第 5 位取整并限制正常单调曲线的结果不超过 1023。
-- 原厂恒等节点最后一个值饱和为 65535。因此输入 65535 经插值得到 65534；不能假定这张表在每个 16 位码值都严格恒等。
-- 格式不带长度、通道、色彩空间等元数据；仅此函数需要至少 2050 字节的输入表。不推断相机端完整分配大小或缓存要求。
+- Arguments: `r0=&u16 mode`, `r1=96×u32 output`, `r2=96×u16 input sample values`, `r3=1025×u16 curve nodes`.
+- For each input `x`, take `i=x>>6` and read `T[i]` and `T[i+1]`. The node abscissa is `i*64`, and the abscissa of the last node is **65536**.
+- The interpolation is computed as `T[i] + (((x&63)*(T[i+1]-T[i])+32)/64)`, using the stock unsigned division. The current generator accepts only monotonically non-decreasing curves; a decreasing curve is not interpreted as a supported format.
+- When the mode equals 1 the interpolated result is kept; other modes shift right by 6 bits, round on bit 5, and limit the result for a normal monotonic curve to no more than 1023.
+- The last value of the stock identity nodes saturates at 65535. So input 65535 interpolates to 65534; it cannot be assumed that this table is strictly identity at every 16-bit code value.
+- The format carries no metadata such as length, channels, or color space; this function alone needs an input table of at least 2050 bytes. The full allocation size or cache requirements on the camera side are not inferred.
 
-另有 `0x56a09c` 的 96-u16 Gamma 加载器，检查输入描述符的长度必须为 96，然后复制并做地址转换；调用链还包括 `0x55e304`、`0x612da0`、`0x7fdd92 → 0x5e80bc`。这是不同的表层级，尚未把它与扩展消息连接起来，未纳入本轮执行证明。
+There is also a 96-u16 Gamma loader at `0x56a09c`, which checks that the length in the input descriptor must be 96, then copies and performs address translation; the call chain also includes `0x55e304`, `0x612da0`, and `0x7fdd92 → 0x5e80bc`. This is a different table level; it has not yet been connected to the extended message and is not included in this round's execution proof.
 
-### 一条命令复现 AV-CAM 测试
+### One command to reproduce the AV-CAM test
 
 ```sh
 python3 research/gamma_avcam.py --avcam \
   "$A7M3_FIRMWARE_ROOT/0700_part_image/dev/nflasha3_unpacked/av-cam.bin"
 ```
 
-输出 `QEMU_AVCAM_GAMMA_PASSED`：2560 组接收检查和 1,049,088 次采样比较。覆盖全部 65,536 个 u16 输入值，四种模式（0、1、2、65535），四种单调曲线（原厂恒等、二次曲线、常数、实验 FL 明暗曲线），每次检查输出边界。四组的尾块用 65535 填充，所以比较次数略大于 `65536×16`。
+Outputs `QEMU_AVCAM_GAMMA_PASSED`: 2560 receive checks and 1,049,088 sampling comparisons. It covers all 65,536 u16 input values, four modes (0, 1, 2, 65535), and four monotonic curves (stock identity, quadratic curve, constant, experimental FL tone curve), checking the output boundaries each time. The tail block of the four groups is padded with 65535, so the number of comparisons is slightly larger than `65536×16`.
 
-脚本固定固件散列，在 QEMU `virt` 内存中保留原厂加载地址与机器码。唯一可达的替换调用是日志；除零路径设为失败陷阱且不应触发。输出 `.lab/gamma-avcam/proof.json` 记录固件、源码、候选明暗表和日志散列，保留 `external_pointer_to_sampler_proven=false`、`pointer_address_space_known=false`、`jpeg_output_proven=false`、`flash_ready=false`。这不是相机整机或 ISP 仿真，也不是完整 RGB LUT 在 ARM 上的验证。
+The script pins the firmware hash and keeps the stock load address and machine code in QEMU `virt` memory. The only reachable replaced call is logging; the divide-by-zero path is set as a failure trap and should not be triggered. The output `.lab/gamma-avcam/proof.json` records the hashes of the firmware, source code, candidate tone table, and logs, keeping `external_pointer_to_sampler_proven=false`, `pointer_address_space_known=false`, `jpeg_output_proven=false`, `flash_ready=false`. This is not a whole-camera or ISP emulation, nor a verification of the complete RGB LUT on ARM.
 
-## 下一步接入条件
+## Conditions for the next hookup step
 
-1. 继续寻找真正解引用扩展指针的消费者。已从 `0x7f89dc` 输出结构 `+8` 追到参数块 `+0x730` 及 `0x2072` 状态打包分支（如下）；这条路径只复制地址，尚未闭合队列运行和像素处理链。
-2. 找到非零表指针的生成者、分配者和释放者，确认地址是进程虚拟地址、共享内存地址、物理地址还是句柄。只读记录地址及映射，尚不解引用未知长度区域。
-3. 对扩展接口本身确定表长度、元素位宽、通道排列、输入输出编码、所有权、生命周期和缓存同步要求。独立采样器的 1025-u16 格式只解决其中一个候选函数，仍未发现可直接导入桌面 3D LUT 的证据。
-4. 分别确认对预览、照片效果、JPEG、视频、回放的作用。接口名字含 Gamma 或 LUT，均不能代替照片输出验证。
-5. 有了有效原厂表及明确长度后，先做只读导出与原样重载实验，再测试恒等表。之后才考虑可逆的 RAM 色彩变换和实拍比对。
+1. Keep looking for the consumer that actually dereferences the extended pointer. It has been traced from `+8` of the `0x7f89dc` output structure to parameter block `+0x730` and the `0x2072` status packing branch (see below); this path only copies the address, and the queue run and pixel processing chain are not yet closed.
+2. Find the producer, allocator, and releaser of a non-zero table pointer, and confirm whether the address is a process virtual address, a shared memory address, a physical address, or a handle. Record the address and mapping read-only, without yet dereferencing a region of unknown length.
+3. For the extended interface itself, determine the table length, element bit width, channel arrangement, input/output encoding, ownership, lifetime, and cache synchronization requirements. The 1025-u16 format of the independent sampler settles only one of the candidate functions; there is still no evidence that a desktop 3D LUT can be imported directly.
+4. Separately confirm the effect on preview, Picture Effect, JPEG, video, and playback. An interface name containing Gamma or LUT is no substitute for photo output verification.
+5. Once a valid stock table and an explicit length are available, first do a read-only export and an unmodified reload experiment, then test an identity table. Only after that consider a reversible RAM color transform and real-shot comparison.
 
-暂时没有依据把 `.cube` 文本、任意 RGB 数组或主机进程地址直接交给这个接口。下一次开发从以上派发关系和指针来源继续，保留已验证的复古衣橱和 RW 图标；真机同级「创意外观」菜单仍需新增。
+For now there is no basis for handing `.cube` text, an arbitrary RGB array, or a host process address directly to this interface. The next development continues from the dispatch relationships and pointer sources above, keeping the already verified Retro Wardrobe and RW icon; the on-camera same-level "Creative Look" menu still needs to be added.
 
-## 继续烧录前的追踪：地址传递和状态打包
+## Tracing before continuing to flash: address passing and status packing
 
-本轮通过 `a7m3.py status` 只读确认 UTM 串口和一台 Sony 大容量存储设备可见（`VM_SERIAL_BRIDGE_OK`、`VM_SONY_MSC_PRESENT`）。没有切换维护模式、下发 Gamma 表或写相机分区。FL 原生菜单和照片处理仍未实现，现有 `flash` / `creative-*` 写入命令不包含 FL。
+This round used `a7m3.py status` to confirm read-only that the UTM serial port and one Sony mass storage device are visible (`VM_SERIAL_BRIDGE_OK`, `VM_SONY_MSC_PRESENT`). Maintenance mode was not entered, no Gamma table was sent, and no camera partition was written. The FL native menu and photo processing are still not implemented, and the existing `flash` / `creative-*` write commands do not include FL.
 
-新增 [gamma_route.py](../research/gamma_route.py)、[ARM 适配器](../research/gamma_route.S) 和 [检查程序](../research/gamma_route_harness.c)，输入仍是上述固定散列的 `av-cam.bin`。以下地址都是文件偏移。
+Added [gamma_route.py](../research/gamma_route.py), an [ARM adapter](../research/gamma_route.S), and a [check program](../research/gamma_route_harness.c); the input is still the `av-cam.bin` with the pinned hash above. All addresses below are file offsets.
 
-| 路径 | 原厂代码行为 | 本次证据 |
+| Path | Stock code behavior | Evidence this time |
 | --- | --- | --- |
-| `0x61b234` → 状态 `0x1039774 + 0x2bc/0x2c0/0x2c4` | 保存开关、模式、指针 | 完整函数执行 |
-| `0x5e797a–0x5e7a23` | 来源结构 `+0x2c4` → 参数 `+0x6ec`；设置开关条件和覆盖值 | 未改动的基本块执行；寄存器上下文由夹具提供 |
-| `0x7f8a3c–0x7f8a5f` | 参数 `+0x6ec` → 描述符 `+8` | 未改动的基本块执行；其余描述符字段由夹具提供 |
-| `0x60f96a–0x60f982` | 将该描述符位置绑定到全局 `0x103728c + 0xb18`，所以地址位于 `+0xb20` | 静态观察；未执行整个调用者 |
-| `0x5e008a–0x5e0099` | 聚合参数 `+0xb20` → 帧参数 `+0x730`，并复制到诊断块 `+0x904` | 未改动的基本块执行；未运行外围大型函数 |
-| `0x60e990` / `0x77d220` | 前者选择两个大小 `0xb7c` 的参数缓冲区之一；后者把参数地址放到上下文 `+0x38` | 静态观察；测试直接构造上下文 |
-| `0x6158bc` | 比较 `context[+0x38] +0x730` 与缓存地址；改变或强制时复制到 12 字节输出的末四字节，不变时返回 0 | 完整函数执行，`memcpy` 替身；注册表 `0x1173a98` 为 `0x2072, BASE+0x6158bd` |
+| `0x61b234` → state `0x1039774 + 0x2bc/0x2c0/0x2c4` | Saves the switches, mode, and pointer | Full function executed |
+| `0x5e797a–0x5e7a23` | Source structure `+0x2c4` → parameter `+0x6ec`; sets switch conditions and override values | Unmodified basic blocks executed; register context provided by the fixture |
+| `0x7f8a3c–0x7f8a5f` | Parameter `+0x6ec` → descriptor `+8` | Unmodified basic blocks executed; the remaining descriptor fields provided by the fixture |
+| `0x60f96a–0x60f982` | Binds this descriptor location to global `0x103728c + 0xb18`, so the address is at `+0xb20` | Static observation; the whole caller was not executed |
+| `0x5e008a–0x5e0099` | Aggregate parameter `+0xb20` → frame parameter `+0x730`, and copies to diagnostic block `+0x904` | Unmodified basic blocks executed; the surrounding large function was not run |
+| `0x60e990` / `0x77d220` | The former selects one of two parameter buffers of size `0xb7c`; the latter places the parameter address at context `+0x38` | Static observation; the test constructs the context directly |
+| `0x6158bc` | Compares `context[+0x38] +0x730` with the cached address; when changed or forced, copies it to the last four bytes of the 12-byte output, and returns 0 when unchanged | Full function executed, `memcpy` double; the registration table `0x1173a98` is `0x2072, BASE+0x6158bd` |
 
-桥接片段中，`+0x6e0` 保留覆盖后的请求开关；来源 `+0x27c==1` 时把 `+0x6e4` 设为 0。`+0x6dc` / `+0x6dd` 仅在各自开关**恰好等于 1 且地址非零**时置 1。调试覆盖表可替换地址。这里没有长度检查、地址转换或表内容读取，传入非零数值不是合法表的证明。
+In the bridge fragment, `+0x6e0` keeps the requested switch after override; when source `+0x27c==1`, `+0x6e4` is set to 0. `+0x6dc` / `+0x6dd` are set to 1 only when their respective switch **is exactly 1 and the address is non-zero**. The debug override table can replace the address. There is no length check, address translation, or reading of table contents here; passing in a non-zero value is not proof of a valid table.
 
-原始外层调用 `0x60ea08` 先调用 `0x60fb00`，再调用 `0x60f944`；本测试没有复现真实循环的更新时序，不能据片段顺序宣称同一帧已经采用新表。`0x2072` 只是此处找到的状态打包注册编号，尚未追踪输出头初始化与队列目的地，**不能将它当作色彩表上传或像素处理命令**。
+The original outer call `0x60ea08` first calls `0x60fb00`, then `0x60f944`; this test did not reproduce the update timing of the real loop, so it cannot be claimed from the fragment order that the new table has been adopted in the same frame. `0x2072` is only the status packing registration number found here; the output header initialization and the queue destination have not yet been traced, and **it must not be treated as a color table upload or pixel processing command**.
 
-复现：
+Reproduce:
 
 ```sh
 python3 research/gamma_route.py --avcam \
   "$A7M3_FIRMWARE_ROOT/0700_part_image/dev/nflasha3_unpacked/av-cam.bin"
 ```
 
-预期 `QEMU_GAMMA_ROUTE_PASSED`。15,600 组路径覆盖 0–255 开关字节及互补模式值、四组合法 0/1 开关组合、两个来源覆盖状态、五类地址位型和六种调试覆盖情形。每组再检查地址改变、不变、强制三种输出，合计 46,800 组；检查源数据保持、输出保护区和完整夹具结构的改写范围。测试没有读取这些地址指向的内存。
+Expected `QEMU_GAMMA_ROUTE_PASSED`. The 15,600 path checks cover switch bytes 0–255 with complementary mode values, the four valid 0/1 switch combinations, two source override states, five classes of address bit patterns, and six debug override cases. Each one additionally checks the three outputs for address changed, unchanged, and forced, for 46,800 checks in total; it checks that the source data is preserved, the output guard regions, and the extent of writes to the complete fixture structure. The test did not read the memory these addresses point to.
 
-测试保留原厂片段、地址和 PC 相对字面量；替换模式查询与 `memcpy` 边界，日志设为失败陷阱。12 字节打包的前八字节由夹具指定，**不是已确认的设备协议头**。它验证的是夹具串接的片段及打包函数，不是完整成像链。`.lab/gamma-route/proof.json` 记录源文件、原厂片段、ELF 和日志散列，仍保留 `native_full_call_chain_executed=false`、`pointer_address_space_known=false`、`external_pointer_to_sampler_proven=false`、`jpeg_output_proven=false`、`flash_ready=false`。
+The test keeps the stock fragments, addresses, and PC-relative literals; it replaces the mode query and the `memcpy` boundary, and sets logging as a failure trap. The first eight bytes of the 12-byte packing are specified by the fixture and are **not a confirmed device protocol header**. What it verifies is the fragments chained by the fixture and the packing function, not the complete imaging chain. `.lab/gamma-route/proof.json` records the hashes of the source file, stock fragments, ELF, and logs, and still keeps `native_full_call_chain_executed=false`, `pointer_address_space_known=false`, `external_pointer_to_sampler_proven=false`, `jpeg_output_proven=false`, `flash_ready=false`.
